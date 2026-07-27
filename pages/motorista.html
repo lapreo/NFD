@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SGD · Motorista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+
+  :root{
+    --bg:#12151a;
+    --surface:#1b1f26;
+    --surface-2:#20252d;
+    --surface-3:#262c35;
+    --border:#2c323c;
+    --text:#ecebe6;
+    --text-muted:#8b93a1;
+    --text-faint:#565e6b;
+
+    --motorista:#e85d3d;
+    --recebedor:#2fae95;
+    --sac:#e0a83c;
+    --financeiro:#4a78e0;
+    --admin:#c9ccd1;
+    --encerramento:#6b7280;
+    --accent:var(--encerramento);
+    --ok:#2fae95;
+    --warn:#e0a83c;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  a{color:inherit;}
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
+
+  /* =====================================================================
+     TELA DE LOGIN  (prefixo lg-)
+     ===================================================================== */
+  #login-screen{
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:32px;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(232,93,61,0.05), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(74,120,224,0.05), transparent 40%);
+  }
+
+  .lg-doc{
+    width:100%; max-width:920px;
+    display:grid; grid-template-columns:280px 1fr;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  .lg-stub{
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 14px),
+      var(--surface-2);
+    padding:36px 28px;
+    position:relative;
+    display:flex; flex-direction:column;
+    border-right:1px dashed var(--border);
+  }
+  .lg-stub::before, .lg-stub::after{
+    content:''; position:absolute; right:-9px;
+    width:18px; height:18px; background:var(--bg); border-radius:50%;
+  }
+  .lg-stub::before{ top:-9px; }
+  .lg-stub::after{ bottom:-9px; }
+
+  .lg-mark{
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:0.16em; color:var(--text-faint); text-transform:uppercase;
+  }
+  .lg-brand{
+    font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:700;
+    line-height:1.15; margin-top:10px;
+  }
+  .lg-brand span{
+    display:block; font-size:12px; font-weight:500;
+    font-family:'Inter', sans-serif; color:var(--text-muted);
+    margin-top:6px;
+  }
+  .lg-barcode{ margin:26px 0 30px; height:34px; display:flex; gap:2px; }
+  .lg-barcode i{ display:block; background:var(--text-faint); opacity:0.55; }
+
+  .lg-route{ margin-top:auto; display:flex; flex-direction:column; }
+  .lg-route-label{
+    font-family:'IBM Plex Mono', monospace; font-size:10px;
+    letter-spacing:0.14em; text-transform:uppercase; color:var(--text-faint);
+    margin-bottom:14px;
+  }
+  .lg-stop{
+    display:flex; align-items:center; gap:10px; padding:6px 0;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    color:var(--text-faint); position:relative;
+  }
+  .lg-stop:not(:last-child)::before{
+    content:''; position:absolute; left:3.5px; top:22px;
+    width:1px; height:calc(100% - 4px); background:var(--border);
+  }
+  .lg-stop .dot{ width:8px; height:8px; border-radius:50%; background:var(--text-faint); flex-shrink:0; z-index:1; }
+  .lg-stop.active{ color:var(--text); }
+  .lg-stop.active .dot{ background:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+  .lg-timestamp{
+    margin-top:22px; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    color:var(--text-faint); display:flex; justify-content:space-between;
+  }
+
+  .lg-panel{ padding:40px 44px; display:flex; flex-direction:column; }
+  .lg-panel h1{ font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600; margin-bottom:6px; }
+  .lg-panel .lg-sub{ font-size:13.5px; color:var(--text-muted); margin-bottom:28px; }
+
+  .lg-field{ margin-bottom:18px; }
+  .lg-field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin-bottom:8px;
+  }
+  .lg-field input{
+    width:100%; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:12px 14px; color:var(--text); font-size:14.5px;
+    font-family:'Inter', sans-serif; transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .lg-field input::placeholder{ color:var(--text-faint); }
+  .lg-field input:focus{
+    outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .lg-pw-wrap{ position:relative; }
+  .lg-pw-toggle{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:var(--text-faint);
+    font-family:'IBM Plex Mono', monospace; font-size:10px; letter-spacing:0.08em;
+    text-transform:uppercase; cursor:pointer; padding:4px 6px;
+  }
+  .lg-pw-toggle:hover{ color:var(--text-muted); }
+
+  .lg-role-label{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--text-faint); margin-bottom:10px; display:block;
+  }
+  .lg-roles{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:22px; }
+  .lg-role{
+    --rc: var(--text-faint);
+    border:1px solid var(--border); background:var(--surface-2); border-radius:8px;
+    padding:9px 8px; display:flex; align-items:center; gap:7px; cursor:pointer;
+    font-size:12px; color:var(--text-muted); transition:all .15s ease;
+  }
+  .lg-role .lg-rdot{ width:7px; height:7px; border-radius:50%; background:var(--rc); flex-shrink:0; }
+  .lg-role:hover{ background:#252b34; }
+  .lg-role.selected{
+    border-color:var(--rc); color:var(--text);
+    background:color-mix(in srgb, var(--rc) 10%, var(--surface-2));
+  }
+
+  .lg-row-between{ display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; font-size:13px; }
+  .lg-remember{ display:flex; align-items:center; gap:8px; color:var(--text-muted); cursor:pointer; user-select:none; }
+  .lg-remember input{ accent-color:var(--accent); }
+  .lg-row-between a{
+    color:var(--text-muted); text-decoration:none; border-bottom:1px solid var(--border);
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .lg-row-between a:hover{ color:var(--text); border-color:var(--text-muted); }
+
+  .lg-submit{
+    width:100%; padding:13px; border-radius:8px; border:none;
+    background:var(--accent); color:#12151a; font-weight:600; font-size:14.5px;
+    font-family:'Inter', sans-serif; cursor:pointer; transition:filter .15s ease, transform .1s ease;
+  }
+  .lg-submit:hover{ filter:brightness(1.08); }
+  .lg-submit:active{ transform:scale(0.99); }
+  .lg-submit:disabled{ opacity:0.6; cursor:not-allowed; }
+
+  .lg-status-line{
+    margin-top:16px; font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    color:var(--text-faint); display:none; align-items:center; gap:8px;
+    padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2);
+  }
+  .lg-status-line.show{ display:flex; }
+  .lg-status-line .sdot{ width:7px; height:7px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+
+  .lg-foot{ margin-top:auto; padding-top:24px; font-size:11.5px; color:var(--text-faint); text-align:center; }
+
+  @media (max-width:640px){
+    .lg-doc{ grid-template-columns:1fr; }
+    .lg-stub{ border-right:none; border-bottom:1px dashed var(--border); flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px; }
+    .lg-stub::before, .lg-stub::after{ display:none; }
+    .lg-route{ margin-top:0; }
+    .lg-roles{ grid-template-columns:repeat(2,1fr); }
+  }
+
+  /* =====================================================================
+     PAINEL DO MOTORISTA (app)
+     ===================================================================== */
+  .screen{ display:none; }
+  .screen.show{ display:block; }
+
+  .screen{
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(232,93,61,0.06), transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(74,120,224,0.04), transparent 40%);
+  }
+
+  /* ---- extras: risco, progresso de reembolso, timeline do cliente ---- */
+  .risk-pill{
+    display:inline-flex; align-items:center; gap:6px;
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    padding:3px 9px; border-radius:20px; border:1px solid var(--border);
+  }
+  .risk-pill .d{ width:6px; height:6px; border-radius:50%; }
+
+  .progress-wrap{ margin-bottom:16px; }
+  .progress-track{
+    height:8px; border-radius:6px; background:var(--surface-2);
+    border:1px solid var(--border); overflow:hidden; margin-bottom:6px;
+  }
+  .progress-fill{
+    height:100%; background:var(--accent); border-radius:6px;
+    transition:width .4s ease; width:0%;
+  }
+  .progress-label{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-faint); display:flex; justify-content:space-between; }
+
+  .log-list{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  .log-list .l{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--text-muted); }
+  .log-list .l .t{ color:var(--text-faint); margin-right:8px; }
+
+  .tl{ display:flex; flex-direction:column; }
+  .tl-step{
+    display:flex; align-items:flex-start; gap:12px; padding:8px 0; position:relative;
+  }
+  .tl-step:not(:last-child)::before{
+    content:''; position:absolute; left:9px; top:26px; width:1px; height:calc(100% - 6px);
+    background:var(--border);
+  }
+  .tl-step .c{
+    width:19px; height:19px; border-radius:50%; flex-shrink:0;
+    border:1.5px solid var(--border); background:var(--surface-2);
+    display:flex; align-items:center; justify-content:center; font-size:10.5px; z-index:1;
+  }
+  .tl-step.done .c{ background:var(--ok); border-color:var(--ok); color:#12151a; }
+  .tl-step.current .c{ background:var(--accent); border-color:var(--accent); color:#12151a; }
+  .tl-step .info{ padding-top:1px; }
+  .tl-step .label{ font-size:13.5px; color:var(--text-muted); }
+  .tl-step.done .label, .tl-step.current .label{ color:var(--text); font-weight:500; }
+  .tl-step .time{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-faint); margin-top:2px; }
+
+  header{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 26px;
+    background:rgba(27,31,38,0.9);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .brandmark{ display:flex; align-items:center; gap:10px; }
+  .brandmark .logo{ font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:16px; letter-spacing:0.02em; }
+  .brandmark .div{ width:1px; height:16px; background:var(--border); }
+  .brandmark .role{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--text-muted);
+  }
+
+  nav.tabs{ display:flex; gap:6px; background:var(--surface-2); border:1px solid var(--border); padding:4px; border-radius:10px; }
+  nav.tabs button{
+    border:none; background:transparent; color:var(--text-muted);
+    font-family:'Inter', sans-serif; font-size:13px; font-weight:500;
+    padding:8px 16px; border-radius:7px; cursor:pointer; transition:all .15s ease;
+    display:flex; align-items:center; gap:7px;
+  }
+  nav.tabs button.active{ background:var(--surface-3); color:var(--text); box-shadow:0 0 0 1px var(--border); }
+  nav.tabs button .n{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; background:var(--motorista);
+    color:#12151a; border-radius:20px; padding:1px 6px; display:none;
+  }
+  nav.tabs button .n.show{ display:inline-block; }
+
+  .profile{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .profile .dot{
+    width:8px; height:8px; border-radius:50%; background:var(--motorista);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--motorista) 25%, transparent);
+  }
+  .profile .exit{
+    color:var(--text-faint); text-decoration:none; font-size:12px;
+    border-bottom:1px solid var(--border); margin-left:6px; cursor:pointer; background:none; border-left:none; border-top:none; border-right:none; font-family:inherit;
+  }
+  .profile .exit:hover{ color:var(--text-muted); }
+
+  main{ max-width:920px; margin:0 auto; padding:28px 20px 80px; }
+
+  .view{ display:none; }
+  .view.active{ display:block; animation:fadeIn .25s ease; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  .page-title{ font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600; margin-bottom:4px; }
+  .page-sub{ font-size:13.5px; color:var(--text-muted); margin-bottom:24px; }
+
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px 24px; margin-bottom:18px; }
+
+  .section-label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--text-faint); display:flex; align-items:center; gap:8px; margin-bottom:14px;
+  }
+
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:12.5px; color:var(--text-muted); margin-bottom:6px; }
+  .field input, .field textarea{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:11px 13px; color:var(--text); font-size:14px; font-family:'Inter', sans-serif;
+    transition:border-color .15s ease, box-shadow .15s ease; resize:vertical;
+  }
+  .field input:focus, .field textarea:focus{
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .field input::placeholder, .field textarea::placeholder{ color:var(--text-faint); }
+
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  .gps-row{ display:flex; gap:10px; }
+  .gps-row input{ flex:1; }
+  .btn-ghost{
+    white-space:nowrap; border:1px solid var(--border); background:var(--surface-2);
+    color:var(--text-muted); padding:0 16px; border-radius:8px; font-size:13px;
+    cursor:pointer; transition:all .15s ease;
+  }
+  .btn-ghost:hover{ border-color:var(--accent); color:var(--text); }
+
+  .motivo-group{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .motivo-pill{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:9px 14px; border-radius:20px; font-size:13px; cursor:pointer;
+    transition:all .15s ease; display:flex; align-items:center; gap:7px;
+  }
+  .motivo-pill .r{ width:7px; height:7px; border-radius:50%; border:1.5px solid var(--text-faint); }
+  .motivo-pill.selected{ border-color:var(--accent); color:var(--text); background:color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+  .motivo-pill.selected .r{ background:var(--accent); border-color:var(--accent); }
+  .motivo-outro-input{ display:none; margin-top:4px; }
+  .motivo-outro-input.show{ display:block; }
+
+  .photo-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .photo-slot{
+    border:1.5px dashed var(--border); border-radius:10px; padding:14px; text-align:center;
+    background:var(--surface-2); transition:border-color .15s ease; position:relative;
+  }
+  .photo-slot.done{ border-style:solid; border-color:var(--ok); }
+  .photo-slot .thumb{
+    width:100%; height:76px; border-radius:7px; background:var(--surface-3);
+    display:flex; align-items:center; justify-content:center; margin-bottom:10px;
+    overflow:hidden; color:var(--text-faint); font-size:22px;
+  }
+  .photo-slot .thumb img{ width:100%; height:100%; object-fit:cover; }
+  .photo-slot .name{ font-size:12px; color:var(--text-muted); margin-bottom:8px; min-height:15px; }
+  .photo-slot button{
+    width:100%; border:1px solid var(--border); background:var(--surface-3);
+    color:var(--text-muted); padding:7px; border-radius:7px; font-size:12px; cursor:pointer;
+  }
+  .photo-slot.done button{ border-color:var(--ok); color:var(--ok); }
+  .photo-slot .check{
+    position:absolute; top:8px; right:8px; width:18px; height:18px; border-radius:50%;
+    background:var(--ok); color:#12151a; font-size:11px; display:none; align-items:center; justify-content:center;
+  }
+  .photo-slot.done .check{ display:flex; }
+  .photo-slot input[type=file]{ display:none; }
+
+  .doc-row{
+    display:flex; align-items:center; justify-content:space-between; border:1px solid var(--border);
+    background:var(--surface-2); border-radius:8px; padding:11px 14px; margin-bottom:10px;
+  }
+  .doc-row .info{ display:flex; align-items:center; gap:10px; font-size:13.5px; }
+  .doc-row .info .ic{ color:var(--text-faint); }
+  .doc-row .name{ color:var(--text-muted); font-size:12.5px; }
+  .doc-row.done{ border-color:var(--ok); }
+  .doc-row.done .name{ color:var(--ok); }
+  .doc-row button{
+    border:1px solid var(--border); background:var(--surface-3); color:var(--text-muted);
+    padding:6px 12px; border-radius:7px; font-size:12px; cursor:pointer;
+  }
+  .doc-row input[type=file]{ display:none; }
+
+  textarea{ min-height:80px; }
+
+  .checklist{ display:flex; flex-direction:column; gap:8px; }
+  .checklist .item{ display:flex; align-items:center; gap:9px; font-size:13px; color:var(--text-faint); }
+  .checklist .item .c{
+    width:16px; height:16px; border-radius:5px; border:1.5px solid var(--border);
+    display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0;
+  }
+  .checklist .item.ok{ color:var(--text); }
+  .checklist .item.ok .c{ background:var(--ok); border-color:var(--ok); color:#12151a; }
+
+  .actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+  .btn{ padding:11px 22px; border-radius:8px; border:none; font-size:14px; font-weight:600; cursor:pointer; font-family:'Inter', sans-serif; transition:filter .15s ease, transform .1s ease; }
+  .btn:active{ transform:scale(0.98); }
+  .btn-primary{ background:var(--accent); color:#12151a; }
+  .btn-primary:hover{ filter:brightness(1.1); }
+  .btn-primary:disabled{ opacity:0.4; cursor:not-allowed; filter:none; }
+  .btn-secondary{ background:var(--surface-2); color:var(--text-muted); border:1px solid var(--border); }
+  .btn-secondary:hover{ color:var(--text); }
+
+  .filter-tabs{ display:flex; gap:8px; margin-bottom:20px; }
+  .filter-tabs button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:8px 15px; border-radius:20px; font-size:12.5px; cursor:pointer;
+    font-family:'IBM Plex Mono', monospace; letter-spacing:0.03em; transition:all .15s ease;
+  }
+  .filter-tabs button.active{ border-color:var(--accent); color:var(--text); background:color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--text-faint); font-size:13.5px; }
+  .empty-state .ic{ font-size:34px; margin-bottom:10px; opacity:0.5; }
+
+  .chamado-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin-bottom:14px; }
+  .chamado-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .chamado-id{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:15.5px; display:flex; align-items:center; gap:9px; }
+  .status-badge{
+    display:inline-flex; align-items:center; gap:6px; font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; letter-spacing:0.05em; text-transform:uppercase; padding:4px 10px; border-radius:20px; border:1px solid var(--border);
+  }
+  .status-badge .d{ width:6px; height:6px; border-radius:50%; }
+
+  .chamado-meta{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  .meta-item{ font-size:12.5px; }
+  .meta-item .k{ color:var(--text-faint); margin-bottom:3px; }
+  .meta-item .v{ color:var(--text); font-weight:500; }
+
+  .etapa-track{ display:flex; align-items:center; gap:4px; margin-bottom:16px; }
+  .etapa-track .seg{ flex:1; height:4px; border-radius:3px; background:var(--surface-3); }
+  .etapa-track .seg.done{ background:var(--ok); }
+  .etapa-track .seg.current{ background:var(--accent); }
+  .etapa-track-label{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-faint); margin-bottom:8px; }
+
+  .chamado-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chamado-actions button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:9px 15px; border-radius:8px; font-size:12.5px; cursor:pointer; transition:all .15s ease;
+  }
+  .chamado-actions button:hover{ color:var(--text); border-color:var(--text-muted); }
+  .chamado-actions button.primary{ background:var(--accent); color:#12151a; border-color:var(--accent); font-weight:600; }
+  .chamado-actions button.primary:hover{ filter:brightness(1.1); }
+  .chamado-actions button:disabled{ opacity:.4; cursor:not-allowed; filter:none; }
+
+  .back-link{
+    display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); font-size:13px;
+    text-decoration:none; cursor:pointer; margin-bottom:16px; border:none; background:none;
+  }
+  .back-link:hover{ color:var(--text); }
+
+  .map-box{
+    height:180px; border-radius:10px; border:1px solid var(--border);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 22px, rgba(255,255,255,0.025) 22px 23px),
+      repeating-linear-gradient(90deg, transparent 0 22px, rgba(255,255,255,0.025) 22px 23px),
+      var(--surface-2);
+    position:relative; overflow:hidden; margin-bottom:14px;
+  }
+  .map-box .route-line{ position:absolute; left:12%; right:14%; top:50%; height:2px; background:var(--text-faint); opacity:0.5; }
+  .map-box .pt{ position:absolute; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .map-box .pt.origin{ left:10%; }
+  .map-box .pt.dest{ right:10%; }
+  .map-box .pt .ic{ width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .map-box .pt.origin .ic{ background:var(--motorista); }
+  .map-box .pt.dest .ic{ background:var(--surface-3); border:1.5px solid var(--recebedor); }
+  .map-box .pt .lbl{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--text-faint); white-space:nowrap; }
+
+  .cronometro{ display:flex; gap:24px; }
+  .cronometro .item .k{ font-size:11.5px; color:var(--text-faint); margin-bottom:4px; }
+  .cronometro .item .v{ font-family:'IBM Plex Mono', monospace; font-size:14.5px; color:var(--text); }
+
+  .detail-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:6px; }
+  .detail-row{ font-size:13px; margin-bottom:8px; }
+  .detail-row .k{ color:var(--text-faint); margin-right:6px; }
+
+  .thumb-row{ display:flex; gap:10px; margin-top:10px; }
+  .thumb-row .t{ width:64px; height:56px; border-radius:7px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden; }
+  .thumb-row .t img{ width:100%; height:100%; object-fit:cover; }
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(10,12,15,0.7); display:none; align-items:center;
+    justify-content:center; z-index:100; padding:20px; backdrop-filter:blur(3px);
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:28px 26px;
+    max-width:420px; width:100%; box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+  .modal h2{ font-family:'Space Grotesk', sans-serif; font-size:18px; font-weight:600; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+  .modal .sub{ font-size:13px; color:var(--text-muted); margin-bottom:18px; }
+  .modal .row{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px; }
+  .modal .row .k{ color:var(--text-faint); }
+  .modal .actions{ margin-top:20px; justify-content:stretch; }
+  .modal .actions button{ flex:1; }
+
+  .toast{
+    position:fixed; top:20px; right:20px; z-index:200; background:var(--surface-3);
+    border:1px solid var(--ok); color:var(--text); padding:13px 18px; border-radius:10px;
+    font-size:13.5px; display:flex; align-items:center; gap:10px;
+    box-shadow:0 12px 30px -10px rgba(0,0,0,0.5); transform:translateX(120%);
+    transition:transform .3s ease; max-width:340px;
+  }
+  .toast.show{ transform:translateX(0); }
+  .toast .d{ width:8px; height:8px; border-radius:50%; background:var(--ok); flex-shrink:0; }
+
+  @media(max-width:720px){
+    .grid2, .chamado-meta, .detail-grid{ grid-template-columns:1fr 1fr; }
+    .photo-grid{ grid-template-columns:1fr; }
+    header{ flex-wrap:wrap; gap:10px; }
+    nav.tabs{ order:3; width:100%; }
+  }
+
+  /* ---- chat ---- */
+  .chat-wrap{
+    display:flex; flex-direction:column; gap:10px;
+    max-height:420px; overflow-y:auto;
+    padding:4px 2px;
+  }
+  .chat-bubble-row{ display:flex; min-width:0; }
+  .chat-bubble-row.mine{ justify-content:flex-end; }
+  .chat-bubble-row.theirs{ justify-content:flex-start; }
+  .chat-bubble-row > div{ min-width:0; max-width:75%; }
+  .chat-bubble{
+    padding:10px 14px; border-radius:14px;
+    font-size:13.5px; line-height:1.55;
+    word-break:break-word;
+    overflow-wrap:anywhere;
+    white-space:pre-wrap;
+  }
+  .chat-bubble-row.mine .chat-bubble{
+    background:var(--accent); color:#12151a; border-bottom-right-radius:4px;
+  }
+  .chat-bubble-row.theirs .chat-bubble{
+    background:var(--surface-2); color:var(--text); border-bottom-left-radius:4px;
+  }
+  .chat-meta{
+    font-size:10.5px; color:var(--text-faint); margin-top:3px;
+    text-align:right; white-space:nowrap;
+  }
+  .chat-bubble-row.theirs .chat-meta{ text-align:left; }
+
+  /* mensagem de boas-vindas do bot */
+  .chat-bot-msg{
+    display:flex; align-items:flex-start; gap:10px; padding:12px 14px;
+    background:var(--surface-2); border:1px solid var(--border);
+    border-radius:12px; margin-bottom:4px;
+  }
+  .chat-bot-avatar{
+    width:32px; height:32px; border-radius:50%;
+    background:var(--sac); display:flex; align-items:center; justify-content:center;
+    font-size:15px; flex-shrink:0;
+  }
+  .chat-bot-text{ font-size:13.5px; line-height:1.55; color:var(--text); word-break:break-word; overflow-wrap:anywhere; }
+  .chat-bot-text strong{ color:var(--text); }
+
+  /* garantir que o card do chat não vaze */
+  [id$="-chat-content"] .card,
+  #cli-suporte-content .card{
+    min-width:0; overflow:hidden;
+  }
+
+  /* campo de texto + botão */
+  .chat-inputrow{ display:flex; gap:10px; margin-top:14px; }
+  .chat-inputrow input{
+    flex:1; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:11px 13px; color:var(--text);
+    font-family:'Inter', sans-serif; font-size:14px;
+    transition:border-color .15s ease;
+  }
+  .chat-inputrow input:focus{ outline:none; border-color:var(--accent); }
+  .chat-inputrow input::placeholder{ color:var(--text-faint); }
+
+  /* campo extra do chat livre (nº de pedido + motivo) */
+  .chat-extras{
+    display:flex; flex-direction:column; gap:10px;
+    margin-bottom:14px;
+  }
+  .chat-extras .row{ display:flex; gap:10px; }
+  .chat-extras input, .chat-extras textarea{
+    flex:1; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 13px; color:var(--text); font-size:13.5px;
+    font-family:'Inter', sans-serif;
+  }
+  .chat-extras input:focus, .chat-extras textarea:focus{ outline:none; border-color:var(--accent); }
+  .chat-extras .badge{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--text-faint); padding:3px 8px;
+    border:1px solid var(--border); border-radius:4px; align-self:center; white-space:nowrap;
+  }
+
+  /* ---- admin ---- */
+  .adm-etapa-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; cursor:pointer; transition:border-color .15s ease;
+  }
+  .adm-etapa-card:hover{ border-color:var(--accent); }
+  .adm-etapa-card .cnt{
+    font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700;
+    line-height:1; margin-bottom:4px;
+  }
+  .adm-etapa-card .lbl{ font-size:12px; color:var(--text-muted); }
+  .adm-etapa-card .dot-l{
+    width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:5px;
+  }
+
+  .adm-process-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:18px 20px; margin-bottom:12px;
+  }
+  .adm-process-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:10px; flex-wrap:wrap; }
+  .adm-process-id{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px; }
+  .adm-process-meta{ display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; margin-bottom:10px; }
+  .adm-process-meta .k{ color:var(--text-faint); }
+  .adm-process-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .adm-process-actions button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:8px 14px; border-radius:8px; font-size:12.5px; cursor:pointer;
+  }
+  .adm-process-actions button:hover{ border-color:var(--text-muted); color:var(--text); }
+  .adm-process-actions button.primary{ background:var(--accent); color:#12151a; border-color:var(--accent); font-weight:600; }
+
+  /* dashboard cards */
+  .dash-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-bottom:20px; }
+  .dash-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:16px 18px;
+  }
+  .dash-card .val{ font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; }
+  .dash-card .lbl{ font-size:12.5px; color:var(--text-muted); margin-top:4px; }
+
+  .bar-chart{ display:flex; flex-direction:column; gap:10px; }
+  .bar-row{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .bar-row .bar-label{ width:200px; flex-shrink:0; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-row .bar-track{ flex:1; height:8px; background:var(--surface-2); border-radius:5px; overflow:hidden; }
+  .bar-row .bar-fill{ height:100%; border-radius:5px; }
+  .bar-row .bar-val{ width:60px; text-align:right; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-faint); }
+
+  .funnel{ display:flex; flex-direction:column; gap:6px; }
+  .funnel-row{ display:flex; align-items:center; gap:10px; }
+  .funnel-row .flabel{ width:220px; font-size:13px; color:var(--text-muted); flex-shrink:0; }
+  .funnel-row .fbar{ height:20px; border-radius:4px; background:var(--accent); opacity:.85; min-width:4px; }
+  .funnel-row .fval{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-faint); white-space:nowrap; }
+
+  /* gestão de perfis */
+  .perfis-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  .perfis-table th{ text-align:left; font-size:11px; font-family:'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--text-faint); padding:10px 14px; border-bottom:1px solid var(--border); }
+  .perfis-table td{ padding:12px 14px; border-bottom:1px solid var(--border-soft,#252b34); }
+  .perfis-table tr:hover td{ background:var(--surface-2); }
+  .role-badge{
+    font-size:11px; padding:3px 9px; border-radius:20px;
+    border:1px solid currentColor; font-family:'IBM Plex Mono',monospace;
+    letter-spacing:.04em;
+  }
+  .senha-prov{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--warn); }
+  .senha-ok{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ok); }
+
+  /* ---- barra de filtros reutilizável ---- */
+  .filter-bar{
+    display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;
+    margin-bottom:18px; background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:14px 16px;
+  }
+  .ffield{ display:flex; flex-direction:column; gap:6px; min-width:112px; }
+  .ffield label{
+    font-size:10.5px; color:var(--text-faint); font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.05em; text-transform:uppercase;
+  }
+  .ffield input, .ffield select{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:8px 10px; color:var(--text); font-size:13px; font-family:'Inter', sans-serif;
+  }
+  .ffield input:focus, .ffield select:focus{ outline:none; border-color:var(--accent); }
+  .filter-bar .btn-ghost{ padding:0 14px; height:34px; }
+
+</style>
+</head>
+<body>
+<div id="screen-motorista" class="screen">
+  <header>
+    <div class="brandmark">
+      <span class="logo">SGD</span>
+      <span class="div"></span>
+      <span class="role">Painel do Motorista</span>
+    </div>
+    <nav class="tabs">
+      <button class="active" data-view="mot-novo" onclick="motSwitchView('mot-novo')">📦 Novo chamado</button>
+      <button data-view="mot-lista" onclick="motSwitchView('mot-lista')">📋 Meus chamados <span class="n" id="mot-count"></span></button>
+    </nav>
+    <div class="profile">
+      <span class="dot" style="background:var(--motorista); box-shadow:0 0 0 3px color-mix(in srgb,var(--motorista) 25%,transparent);"></span>
+      <span id="mot-username">João Silva</span>
+      <button class="exit" onclick="logout()">Sair</button>
+    </div>
+  </header>
+  <main>
+
+    <!-- ETAPA 1: NOVO CHAMADO -->
+    <section class="view active" id="mot-novo">
+      <div class="page-title">Novo chamado de devolução</div>
+      <div class="page-sub">Preencha os dados da carga e anexe as fotos antes de enviar.</div>
+      <form id="form-mot">
+        <div class="card">
+          <div class="section-label">📍 Localização atual</div>
+          <div class="gps-row">
+            <input type="text" id="mot-localizacao" placeholder="Toque em detectar para preencher automaticamente" readonly>
+            <button type="button" class="btn-ghost" onclick="motDetectGPS()">Detectar GPS</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">📦 Dados da carga</div>
+          <div class="grid2">
+            <div class="field"><label for="mot-id">ID / nº do pedido</label><input type="text" id="mot-id" placeholder="ex.: 987654" required></div>
+            <div class="field"><label for="mot-desc">Descrição</label><input type="text" id="mot-desc" placeholder="ex.: Fone de ouvido" required></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="mot-peso">Peso (kg)</label><input type="number" id="mot-peso" placeholder="0.0" step="0.1" min="0" required></div>
+            <div class="field"><label for="mot-valor">Valor declarado (R$)</label><input type="number" id="mot-valor" placeholder="0,00" step="0.01" min="0" required></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">⚠️ Motivo da devolução</div>
+          <div class="motivo-group" id="mot-motivo-group">
+            <div class="motivo-pill" data-value="Recusa do cliente"><span class="r"></span>Recusa do cliente</div>
+            <div class="motivo-pill" data-value="Endereço incorreto"><span class="r"></span>Endereço incorreto</div>
+            <div class="motivo-pill" data-value="Carga danificada"><span class="r"></span>Carga danificada</div>
+            <div class="motivo-pill" data-value="Outro"><span class="r"></span>Outro</div>
+          </div>
+          <input type="text" id="mot-motivo-outro" class="motivo-outro-input" placeholder="Descreva o motivo">
+        </div>
+        <div class="card">
+          <div class="section-label">📷 Fotos obrigatórias</div>
+          <div class="photo-grid">
+            <div class="photo-slot" data-slot="mot-carga">
+              <span class="check">✓</span>
+              <div class="thumb">📦</div>
+              <div class="name">Foto da carga (no veículo)</div>
+              <button type="button" onclick="motTriggerFoto('mot-carga')">📸 Tirar foto</button>
+              <input type="file" id="motfi-carga" accept="image/*" capture="environment" style="display:none" onchange="motHandleFoto(event,'mot-carga')">
+            </div>
+            <div class="photo-slot" data-slot="mot-canhoto">
+              <span class="check">✓</span>
+              <div class="thumb">🧾</div>
+              <div class="name">Foto do canhoto</div>
+              <button type="button" onclick="motTriggerFoto('mot-canhoto')">📸 Tirar foto</button>
+              <input type="file" id="motfi-canhoto" accept="image/*" capture="environment" style="display:none" onchange="motHandleFoto(event,'mot-canhoto')">
+            </div>
+            <div class="photo-slot" data-slot="mot-doc">
+              <span class="check">✓</span>
+              <div class="thumb">📄</div>
+              <div class="name">Foto da documentação (ECT/NF)</div>
+              <button type="button" onclick="motTriggerFoto('mot-doc')">📸 Tirar foto</button>
+              <input type="file" id="motfi-doc" accept="image/*" capture="environment" style="display:none" onchange="motHandleFoto(event,'mot-doc')">
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">📎 Documentos</div>
+          <div class="doc-row" id="mot-docrow-canhoto">
+            <div class="info"><span class="ic">📄</span><span>Canhoto</span><span class="name" id="mot-doc-canhoto-name"></span></div>
+            <button type="button" onclick="document.getElementById('motdi-canhoto').click()">Anexar arquivo</button>
+            <input type="file" id="motdi-canhoto" accept=".pdf,image/*" style="display:none" onchange="motHandleDoc(event,'canhoto')">
+          </div>
+          <div class="doc-row" id="mot-docrow-ect">
+            <div class="info"><span class="ic">📄</span><span>ECT / comprovante</span><span class="name" id="mot-doc-ect-name"></span></div>
+            <button type="button" onclick="document.getElementById('motdi-ect').click()">Anexar arquivo</button>
+            <input type="file" id="motdi-ect" accept=".pdf,image/*" style="display:none" onchange="motHandleDoc(event,'ect')">
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-label">💬 Observações adicionais</div>
+          <div class="field"><textarea id="mot-obs" placeholder="Detalhes extras (opcional)"></textarea></div>
+        </div>
+        <div class="card">
+          <div class="section-label">Checklist antes de enviar</div>
+          <div class="checklist">
+            <div class="item" id="mot-chk-fotos"><span class="c">✓</span>Todas as 3 fotos anexadas</div>
+            <div class="item" id="mot-chk-docs"><span class="c">✓</span>Documentação completa</div>
+            <div class="item" id="mot-chk-dados"><span class="c">✓</span>Dados preenchidos</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" onclick="motResetForm()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="mot-btn-enviar" disabled>Confirmar e enviar</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ETAPA 2: MEUS CHAMADOS -->
+    <section class="view" id="mot-lista">
+      <div class="page-title">Meus chamados</div>
+      <div class="page-sub">Acompanhe o transporte até o centro de distribuição.</div>
+      <div class="filter-tabs">
+        <button class="active" data-filter="em_andamento" onclick="motSetFilter('em_andamento')">EM ANDAMENTO</button>
+        <button data-filter="concluidos" onclick="motSetFilter('concluidos')">CONCLUÍDOS</button>
+      </div>
+      <div id="mot-chamados-list"></div>
+    </section>
+
+    <!-- DETALHE -->
+    <section class="view" id="mot-detalhe">
+      <button class="back-link" onclick="motSwitchView('mot-lista')">← Voltar</button>
+      <div id="mot-detalhe-content"></div>
+    </section>
+
+  </main>
+
+  <div class="modal-overlay" id="mot-modal-confirmacao">
+    <div class="modal">
+      <h2>✓ Confirmação de entrega</h2>
+      <div class="sub">Você chegou no centro de distribuição?</div>
+      <div class="row"><span class="k">📍 Local</span><span>Centro de Distribuição</span></div>
+      <div class="row"><span class="k">⏰ Hora</span><span id="mot-modal-hora"></span></div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('mot-modal-confirmacao').classList.remove('show')">Ainda não cheguei</button>
+        <button class="btn btn-primary" onclick="motConfirmarChegada()">Confirmar chegada</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="mot-modal-confirmacao">
+    <div class="modal">
+      <h2>✓ Confirmação de entrega</h2>
+      <div class="sub">Você chegou no centro de distribuição?</div>
+      <div class="row"><span class="k">📍 Local</span><span>Centro de Distribuição</span></div>
+      <div class="row"><span class="k">⏰ Hora</span><span id="mot-modal-hora"></span></div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('mot-modal-confirmacao').classList.remove('show')">Ainda não cheguei</button>
+        <button class="btn btn-primary" onclick="motConfirmarChegada()">Confirmar chegada</button>
+      </div>
+    </div>
+<div class="modal-overlay" id="modal-trocar-senha">
+  <div class="modal" style="max-width:420px;">
+    <h2>🔐 Primeiro acesso</h2>
+    <div class="sub">Sua senha é provisória. Crie uma senha definitiva para continuar.</div>
+    <div class="field"><label>Nova senha</label><input type="password" id="ts-nova" placeholder="Mínimo 6 caracteres"></div>
+    <div class="field"><label>Confirmar senha</label><input type="password" id="ts-confirma" placeholder="Repita a senha"></div>
+    <div id="ts-erro" style="font-size:12.5px; color:var(--motorista); margin-bottom:10px; display:none;"></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="salvarNovaSenha()">Salvar e continuar</button>
+    </div>
+  </div>
+<div class="modal-overlay" id="modal-confirmacao">
+  <div class="modal">
+    <h2>✓ Confirmação de entrega</h2>
+    <div class="sub">Você chegou no centro de distribuição?</div>
+    <div class="row"><span class="k">📍 Local</span><span id="modal-local"></span></div>
+    <div class="row"><span class="k">⏰ Hora de chegada</span><span id="modal-hora"></span></div>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Ainda não cheguei</button>
+      <button class="btn btn-primary" onclick="confirmarChegada()">Confirmar chegada</button>
+    </div>
+  </div>
+<div class="modal-overlay" id="modal-docs-preview">
+  <div class="modal" style="max-width:540px">
+    <h2>📎 Documentação do chamado</h2>
+    <div class="sub" id="docs-preview-sub"></div>
+    <div id="docs-preview-content" style="max-height:60vh; overflow-y:auto;"></div>
+    <div class="actions"><button class="btn btn-secondary" onclick="closeDocsPreview()">Fechar</button></div>
+  </div>
+<div class="toast" id="toast"><span class="d"></span><span id="toast-text"></span></div>
+<script>
+/* =====================================================================
+     LOGIN
+     ===================================================================== */
+  const roleColors = {
+    motorista:'#e85d3d', recebedor:'#2fae95', sac:'#e0a83c',
+    financeiro:'#4a78e0', admin:'#c9ccd1', cliente:'#6b7280'
+  };
+  const roleNames = {
+    motorista:'Motorista', recebedor:'Agente CD', sac:'SAC',
+    financeiro:'Financeiro', admin:'Admin', cliente:'Cliente'
+  };
+
+  const lgRoleEls = document.querySelectorAll('.lg-role');
+  const lgStops = document.querySelectorAll('.lg-stop');
+
+  function setLgRole(role){
+    lgRoleEls.forEach(el => el.classList.toggle('selected', el.dataset.role === role));
+    document.documentElement.style.setProperty('--accent', roleColors[role]);
+    lgStops.forEach(s => s.classList.toggle('active', s.dataset.role === role));
+  }
+  lgRoleEls.forEach(el => el.addEventListener('click', () => setLgRole(el.dataset.role)));
+
+  const lgBarcode = document.getElementById('lg-barcode');
+  for(let i=0;i<28;i++){
+    const bar = document.createElement('i');
+    bar.style.width = (Math.random() > 0.7 ? 3 : 1.5) + 'px';
+    bar.style.opacity = (0.25 + Math.random()*0.5).toFixed(2);
+    lgBarcode.appendChild(bar);
+  }
+
+  const lgPassInput = document.getElementById('lg-pass');
+  document.getElementById('lg-pw-toggle').addEventListener('click', () => {
+    const isPw = lgPassInput.type === 'password';
+    lgPassInput.type = isPw ? 'text' : 'password';
+    document.getElementById('lg-pw-toggle').textContent = isPw ? 'ocultar' : 'mostrar';
+  });
+
+  function updateLgClock(){
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('lg-clock-date').textContent = `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
+    document.getElementById('lg-clock-time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+  updateLgClock();
+  setInterval(updateLgClock, 1000*15);
+
+  const loginForm = document.getElementById('login-form');
+  const lgStatusLine = document.getElementById('lg-status-line');
+  const lgStatusText = document.getElementById('lg-status-text');
+  const lgSubmitBtn = document.getElementById('lg-submit-btn');
+
+  loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const user = document.getElementById('lg-user').value.trim();
+    const pass = lgPassInput.value;
+    const selectedRole = document.querySelector('.lg-role.selected').dataset.role;
+
+    if(!user || !pass){
+      lgStatusLine.classList.add('show');
+      lgStatusText.textContent = 'Preencha usuário e senha para continuar.';
+      return;
+    }
+
+    lgSubmitBtn.textContent = 'Verificando...';
+    lgSubmitBtn.disabled = true;
+
+    const implementedRoles = ['motorista','recebedor','sac','financeiro','cliente','admin'];
+
+    setTimeout(() => {
+      if(implementedRoles.includes(selectedRole)){
+        lgStatusLine.classList.add('show');
+        lgStatusText.textContent = `Login validado. Redirecionando para o painel de ${roleNames[selectedRole]}...`;
+        setTimeout(() => enterApp(user, selectedRole), 500);
+        return;
+      }
+      lgStatusLine.classList.add('show');
+      lgStatusText.textContent = `Painel de ${roleNames[selectedRole]} ainda não implementado — em breve.`;
+      lgSubmitBtn.textContent = 'Entrar';
+      lgSubmitBtn.disabled = false;
+    }, 700);
+  });
+
+  function enterApp(username, role){
+    document.getElementById('login-screen').style.display = 'none';
+
+/* ────────────────────────────────────────────────────────────────────
+   utils.js — Utilitários compartilhados
+   fmtDate, fmtTime, showToast, statusInfo, calcPrioridade,
+   riskColor, openDocsPreview, closeDocsPreview, fixCaptureAttrs
+   ──────────────────────────────────────────────────────────────────── */
+
+/* ─── Formatação de datas ─── */
+function fmtTime(d){
+  return d instanceof Date && !isNaN(d)
+    ? d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })
+    : '—';
+}
+
+function fmtDate(d){
+  return d instanceof Date && !isNaN(d)
+    ? d.toLocaleDateString('pt-BR')
+    : '—';
+}
+
+/* ─── Toast de notificação ─── */
+let _toastTimer = null;
+function showToast(msg){
+  const toast = document.getElementById('toast');
+  if(!toast) return;
+  document.getElementById('toast-text').textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('show'), 3800);
+}
+
+/* ─── Status de cada etapa do fluxo ─── */
+function statusInfo(status){
+  const map = {
+    em_transporte:            { label:'Em andamento',                    color:'var(--motorista)' },
+    aguardando_verificacao:   { label:'Aguardando verificação no CD',   color:'var(--recebedor)' },
+    comprovacao_pendente:     { label:'Comprovação pendente',           color:'var(--recebedor)' },
+    fila_sac:                 { label:'Na fila do SAC',                 color:'var(--sac)' },
+    tratativa_sac:            { label:'Em tratativa (SAC)',             color:'var(--sac)' },
+    fila_financeiro:          { label:'Em fila financeira',             color:'var(--financeiro)' },
+    reembolso_processando:    { label:'Reembolso em processamento',     color:'var(--financeiro)' },
+    reembolso_concluido:      { label:'Reembolso concluído',            color:'var(--ok)' },
+    rejeitado_recebedor:      { label:'Rejeitado na verificação',       color:'var(--motorista)' },
+    rejeitado_sac:            { label:'Rejeitado pelo SAC',             color:'var(--motorista)' },
+    rejeitado_financeiro:     { label:'Rejeitado no financeiro',        color:'var(--motorista)' },
+  };
+  return map[status] || null;
+}
+
+/* ─── Prioridade baseada no valor ─── */
+function calcPrioridade(valor){
+  const v = Number(valor);
+  return v >= 1000 ? 'Alta' : v >= 300 ? 'Média' : 'Baixa';
+}
+
+/* ─── Cor de risco do cliente ─── */
+function riskColor(r){
+  return r === 'Baixo' ? 'var(--ok)' : r === 'Médio' ? 'var(--warn)' : 'var(--motorista)';
+}
+
+/* ─── Câmera traseira: garante capture=environment após innerHTML ─── */
+function fixCaptureAttrs(){
+  document.querySelectorAll('input[type="file"][accept*="image"]').forEach(el => {
+    el.setAttribute('capture', 'environment');
+  });
+}
+
+/* ─── Pré-visualização de documentos (modal global) ─── */
+function openDocsPreview(id){
+  const c = chamados.find(x => x.id === id);
+  if(!c) return;
+  document.getElementById('docs-preview-sub').textContent = `Chamado #${c.id} · ${c.descricao}`;
+  document.getElementById('docs-preview-content').innerHTML = `
+    <div class="detail-row"><span class="k">ID da carga:</span>${c.idCarga}</div>
+    <div class="detail-row"><span class="k">Descrição:</span>${c.descricao}</div>
+    <div class="detail-row"><span class="k">Valor declarado:</span>R$ ${Number(c.valor||0).toFixed(2)}</div>
+    <div class="detail-row"><span class="k">Motivo (cliente):</span>${c.motivo}</div>
+    ${c.obs ? `<div class="detail-row"><span class="k">Observações:</span>${c.obs}</div>` : ''}
+
+    <div class="section-label" style="margin-top:14px">📷 Fotos da abertura (cliente)</div>
+    <div class="thumb-row">
+      ${Object.values(c.fotos||{}).filter(Boolean)
+        .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+        || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+    </div>
+
+    ${c.fotosVerificacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da verificação (Agente CD)</div>
+      <div class="thumb-row">
+        ${Object.values(c.fotosVerificacao).filter(Boolean)
+          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+      </div>` : ''}
+
+    ${c.comprovacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da comprovação (CD)</div>
+      <div class="thumb-row">
+        ${Object.values(c.comprovacao.fotos||{}).filter(Boolean)
+          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+      </div>
+      <div class="detail-row" style="margin-top:8px">
+        <span class="k">Documentos do CD:</span>
+        ${Object.values(c.comprovacao.docs||{}).filter(Boolean).join(', ') || '—'}
+      </div>` : ''}
+
+    <div class="section-label" style="margin-top:14px">📎 Documentos anexados</div>
+    <div class="detail-row">
+      ${Object.entries(c.docs||{})
+        .map(([k,v]) => v ? `${k.replace('-arq','')}: ${v}` : null)
+        .filter(Boolean).join(' · ') || '—'}
+    </div>
+  `;
+  document.getElementById('modal-docs-preview').classList.add('show');
+}
+
+function closeDocsPreview(){
+  document.getElementById('modal-docs-preview').classList.remove('show');
+}
+
+/* ─── Utilitário: mostrar uma view dentro de um screen ─── */
+function showView(screenId, viewId){
+  const screen = document.getElementById(screenId);
+  if(!screen) return;
+  screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const target = document.getElementById(viewId);
+  if(target) target.classList.add('active');
+}
+
+
+/* ────────────────────────────────────────────────────────────────────
+   filters.js — Filtros reutilizáveis (nº chamado, prioridade, período)
+   Usado por: motorista, agente-cd, sac, financeiro, cliente, admin
+   ──────────────────────────────────────────────────────────────────── */
+
+/* Estado dos filtros por lista */
+const filters = {
+  motLista: {}, recFila: {}, recConcl: {},
+  sacFila: {}, sacFin: {}, finFila: {}, finProc: {},
+  cliLista: {},
+};
+
+const _monthNames = [
+  'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
+];
+
+/* Gera o HTML da barra de filtros para um prefixo de lista */
+function filterBarHTML(prefix){
+  const monthOptions = _monthNames
+    .map((m, i) => `<option value="${i+1}">${m}</option>`)
+    .join('');
+  return `
+    <div class="filter-bar" data-filterbar="${prefix}">
+      <div class="ffield">
+        <label>Nº do chamado</label>
+        <input type="text" placeholder="ex.: 12345"
+          oninput="setFilterField('${prefix}','busca',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Prioridade</label>
+        <select onchange="setFilterField('${prefix}','prioridade',this.value)">
+          <option value="">Todas</option>
+          <option value="Alta">Alta</option>
+          <option value="Média">Média</option>
+          <option value="Baixa">Baixa</option>
+        </select>
+      </div>
+      <div class="ffield">
+        <label>De</label>
+        <input type="date" oninput="setFilterField('${prefix}','de',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Até</label>
+        <input type="date" oninput="setFilterField('${prefix}','ate',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Mês</label>
+        <select onchange="setFilterField('${prefix}','mes',this.value)">
+          <option value="">Todos</option>${monthOptions}
+        </select>
+      </div>
+      <div class="ffield">
+        <label>Ano</label>
+        <input type="number" placeholder="${new Date().getFullYear()}"
+          oninput="setFilterField('${prefix}','ano',this.value)">
+      </div>
+      <button type="button" class="btn-ghost" onclick="clearFilters('${prefix}')">
+        Limpar filtros
+      </button>
+    </div>
+  `;
+}
+
+/* Inicializa as barras de filtro nos containers fb-{prefix} */
+function initFilterBars(){
+  Object.keys(filters).forEach(prefix => {
+    const el = document.getElementById('fb-' + prefix);
+    if(el) el.innerHTML = filterBarHTML(prefix);
+  });
+}
+
+/* Atualiza um campo de filtro e re-renderiza a lista */
+function setFilterField(prefix, key, val){
+  filters[prefix][key] = val;
+  _refreshFilteredList(prefix);
+}
+
+/* Limpa todos os filtros de um prefixo */
+function clearFilters(prefix){
+  filters[prefix] = {};
+  const bar = document.querySelector(`[data-filterbar="${prefix}"]`);
+  if(bar){
+    bar.querySelectorAll('input').forEach(i => i.value = '');
+    bar.querySelectorAll('select').forEach(s => s.value = '');
+  }
+  _refreshFilteredList(prefix);
+}
+
+/* Verifica se um chamado passa pelos filtros de um prefixo */
+function matchesFilters(c, f){
+  if(!f) return true;
+  if(f.busca && String(c.id).indexOf(f.busca.trim()) === -1) return false;
+  if(f.prioridade && c.prioridade !== f.prioridade) return false;
+  const dt = new Date(c.criadoEm);
+  if(f.de  && dt < new Date(f.de  + 'T00:00:00')) return false;
+  if(f.ate && dt > new Date(f.ate + 'T23:59:59')) return false;
+  if(f.mes && (dt.getMonth() + 1) !== Number(f.mes)) return false;
+  if(f.ano && dt.getFullYear() !== Number(f.ano))    return false;
+  return true;
+}
+
+/* Re-renderiza a lista associada ao prefixo */
+function _refreshFilteredList(prefix){
+  const map = {
+    motLista:  typeof renderChamados     === 'function' ? renderChamados     : null,
+    recFila:   typeof renderRecFila      === 'function' ? renderRecFila      : null,
+    recConcl:  typeof renderRecConcluidos=== 'function' ? renderRecConcluidos: null,
+    sacFila:   typeof renderSacFila      === 'function' ? renderSacFila      : null,
+    sacFin:    typeof renderSacFinalizados==='function' ? renderSacFinalizados:null,
+    finFila:   typeof renderFinFila      === 'function' ? renderFinFila      : null,
+    finProc:   typeof renderFinProcessamento==='function'?renderFinProcessamento:null,
+    cliLista:  typeof renderCliLista     === 'function' ? renderCliLista     : null,
+  };
+  if(map[prefix]) map[prefix]();
+}
+
+
+/* =====================================================================
+     PAINEL DO MOTORISTA
+     ===================================================================== */
+  const motPhotos = { 'mot-carga':null, 'mot-canhoto':null, 'mot-doc':null };
+  const motDocs   = { canhoto:null, ect:null };
+  let motMotivo   = null;
+  let motFilter   = 'em_andamento';
+  let motDetalhId = null;
+
+  function motSwitchView(view){
+    const screen = document.getElementById('screen-motorista');
+    screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    const t = document.getElementById(view); if(t) t.classList.add('active');
+    screen.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    if(view === 'mot-lista') motRenderLista();
+  }
+
+  function motDetectGPS(){
+    const inp = document.getElementById('mot-localizacao');
+    inp.value = 'Detectando...';
+    if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(
+        p => { inp.value = p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5)+' — localização detectada'; motValidateForm(); },
+        () => { inp.value = 'São Paulo, SP — localização aproximada'; motValidateForm(); },
+        { timeout:5000 }
+      );
+    } else {
+      inp.value = 'São Paulo, SP — localização aproximada'; motValidateForm();
+    }
+  }
+
+  document.querySelectorAll('#mot-motivo-group .motivo-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('#mot-motivo-group .motivo-pill').forEach(p => p.classList.remove('selected'));
+      pill.classList.add('selected');
+      motMotivo = pill.dataset.value;
+      document.getElementById('mot-motivo-outro').classList.toggle('show', motMotivo === 'Outro');
+      motValidateForm();
+    });
+  });
+  document.getElementById('mot-motivo-outro').addEventListener('input', motValidateForm);
+
+  function motTriggerFoto(key){
+    const inp = document.getElementById('motfi-'+key.replace('mot-',''));
+    if(inp){ inp.setAttribute('capture','environment'); inp.click(); }
+  }
+  function motHandleFoto(e, key){
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      motPhotos[key] = reader.result;
+      const slot = document.querySelector('[data-slot="'+key+'"]');
+      if(slot){
+        slot.classList.add('done');
+        slot.querySelector('.thumb').innerHTML = '<img src="'+reader.result+'">';
+        slot.querySelector('.name').textContent = file.name;
+        slot.querySelector('button').textContent = '📸 Trocar foto';
+      }
+      motValidateForm();
+    };
+    reader.readAsDataURL(file);
+  }
+  function motHandleDoc(e, key){
+    const file = e.target.files[0]; if(!file) return;
+    motDocs[key] = file.name;
+    const row = document.getElementById('mot-docrow-'+key);
+    if(row){ row.classList.add('done'); row.querySelector('button').textContent = 'Trocar arquivo'; }
+    const nm = document.getElementById('mot-doc-'+key+'-name');
+    if(nm) nm.textContent = '✓ '+file.name;
+    motValidateForm();
+  }
+  function motSetChk(id, ok){ const el=document.getElementById(id); if(el) el.classList.toggle('ok',!!ok); }
+  function motValidateForm(){
+    const fotosOk = motPhotos['mot-carga'] && motPhotos['mot-canhoto'] && motPhotos['mot-doc'];
+    const docsOk  = motDocs.canhoto && motDocs.ect;
+    const id    = (document.getElementById('mot-id')   ||{}).value||'';
+    const desc  = (document.getElementById('mot-desc') ||{}).value||'';
+    const peso  = (document.getElementById('mot-peso') ||{}).value||'';
+    const valor = (document.getElementById('mot-valor')||{}).value||'';
+    const mOk   = motMotivo && (motMotivo !== 'Outro' || ((document.getElementById('mot-motivo-outro')||{}).value||'').trim());
+    const dadosOk = id.trim() && desc.trim() && peso && valor && mOk;
+    motSetChk('mot-chk-fotos', fotosOk);
+    motSetChk('mot-chk-docs',  docsOk);
+    motSetChk('mot-chk-dados', dadosOk);
+    const btn = document.getElementById('mot-btn-enviar');
+    if(btn) btn.disabled = !(fotosOk && docsOk && dadosOk);
+  }
+
+  document.getElementById('form-mot').addEventListener('submit', e => {
+    e.preventDefault();
+    const chamado = {
+      id: nextId++,
+      motoristaNome: document.getElementById('mot-username').textContent,
+      placaVeiculo: '',
+      localizacao: document.getElementById('mot-localizacao').value || 'São Paulo, SP',
+      idCarga:   document.getElementById('mot-id').value.trim(),
+      descricao: document.getElementById('mot-desc').value.trim(),
+      peso:      document.getElementById('mot-peso').value,
+      valor:     document.getElementById('mot-valor').value,
+      motivo: motMotivo === 'Outro' ? document.getElementById('mot-motivo-outro').value : motMotivo,
+      obs: document.getElementById('mot-obs').value,
+      fotos: { carga: motPhotos['mot-carga'], canhoto: motPhotos['mot-canhoto'], doc: motPhotos['mot-doc'] },
+      docs: { 'canhoto-arq': motDocs.canhoto, 'ect-arq': motDocs.ect },
+      status: 'em_transporte', etapa: 2,
+      criadoEm: new Date(), saidaEm: new Date(),
+      chegadaEstimada: new Date(Date.now() + 90*60*1000),
+      distanciaKm: (30 + Math.random()*40).toFixed(0),
+      cliente: pickCliente(),
+      prioridade: calcPrioridade(document.getElementById('mot-valor').value),
+      timeline: { abertura: new Date() },
+    };
+    chamados.unshift(chamado);
+    showToast('Chamado criado! ID: #'+chamado.id);
+    motResetForm();
+    motFilter = 'em_andamento';
+    motSwitchView('mot-lista');
+  });
+
+  function motResetForm(){
+    document.getElementById('form-mot').reset();
+    document.getElementById('mot-localizacao').value = '';
+    Object.keys(motPhotos).forEach(k => { motPhotos[k] = null; });
+    Object.keys(motDocs).forEach(k => { motDocs[k] = null; });
+    motMotivo = null;
+    document.querySelectorAll('#mot-motivo-group .motivo-pill').forEach(p => p.classList.remove('selected'));
+    document.getElementById('mot-motivo-outro').classList.remove('show');
+    const slots = { 'mot-carga':['📦','Foto da carga (no veículo)'], 'mot-canhoto':['🧾','Foto do canhoto'], 'mot-doc':['📄','Foto da documentação (ECT/NF)'] };
+    Object.entries(slots).forEach(([key,[icon,name]]) => {
+      const slot = document.querySelector('[data-slot="'+key+'"]');
+      if(!slot) return;
+      slot.classList.remove('done');
+      slot.querySelector('.thumb').innerHTML = icon;
+      slot.querySelector('.name').textContent = name;
+      slot.querySelector('button').textContent = '📸 Tirar foto';
+    });
+    ['mot-docrow-canhoto','mot-docrow-ect'].forEach(id => {
+      const row=document.getElementById(id);
+      if(row){ row.classList.remove('done'); const btn=row.querySelector('button'); if(btn) btn.textContent='Anexar arquivo'; }
+    });
+    ['mot-doc-canhoto-name','mot-doc-ect-name'].forEach(id => {
+      const el=document.getElementById(id); if(el) el.textContent='';
+    });
+    motValidateForm();
+  }
+
+  function motSetFilter(f){
+    motFilter = f;
+    document.querySelectorAll('#screen-motorista .filter-tabs button').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+    motRenderLista();
+  }
+
+  function motRenderLista(){
+    const list = document.getElementById('mot-chamados-list'); if(!list) return;
+    const myName = (document.getElementById('mot-username')||{}).textContent||'';
+    const src = chamados.filter(c => c.motoristaNome === myName);
+    const filtered = src.filter(c => {
+      if(motFilter==='em_andamento') return c.status==='em_transporte';
+      if(motFilter==='concluidos')   return c.status==='aguardando_verificacao';
+      return true;
+    });
+    const emAnd = src.filter(c=>c.status==='em_transporte').length;
+    const countEl = document.getElementById('mot-count');
+    if(countEl){ countEl.textContent=emAnd; countEl.classList.toggle('show',emAnd>0); }
+    if(filtered.length===0){
+      const msgs={em_andamento:'Nenhum chamado em transporte.',concluidos:'Nenhum chamado concluído ainda.'};
+      list.innerHTML='<div class="empty-state"><div class="ic">📭</div>'+(msgs[motFilter]||'Nenhum chamado.')+'</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(c => {
+      const si = statusInfo(c.status)||{label:'Em andamento',color:'var(--motorista)'};
+      const track = Array.from({length:11}).map((_,i)=>{const n=i+1; return '<div class="seg '+(n<(c.etapa||1)?'done':n===(c.etapa||1)?'current':'')+'"></div>';}).join('');
+      const diffMs=c.chegadaEstimada-c.saidaEm, mins=Math.round(diffMs/60000);
+      const eta = mins<60?mins+'min':Math.floor(mins/60)+'h '+(mins%60)+'min';
+      const acoes = c.status==='em_transporte'
+        ? '<button onclick="motVerDetalhe('+c.id+')">Ver detalhes</button><button class="primary" onclick="motAbrirConfirmacao('+c.id+')">Confirmar entrega no CD</button>'
+        : '<button onclick="motVerDetalhe('+c.id+')">Ver detalhes</button>';
+      return '<div class="chamado-card">'
+        +'<div class="chamado-head"><div class="chamado-id">📦 Chamado #'+c.id+'</div>'
+        +'<div class="status-badge" style="border-color:'+si.color+';color:'+si.color+'"><span class="d" style="background:'+si.color+'"></span>'+si.label+'</div></div>'
+        +'<div class="etapa-track-label">Etapa '+(c.etapa||1)+'/11</div>'
+        +'<div class="etapa-track" style="margin-bottom:12px">'+track+'</div>'
+        +'<div class="chamado-meta" style="grid-template-columns:repeat(3,1fr)">'
+        +'<div class="meta-item"><div class="k">📍 Origem</div><div class="v">'+(c.localizacao||'—').split(' — ')[0]+'</div></div>'
+        +'<div class="meta-item"><div class="k">📏 Distância</div><div class="v">'+c.distanciaKm+' km</div></div>'
+        +'<div class="meta-item"><div class="k">⏱️ ETA</div><div class="v">'+eta+'</div></div></div>'
+        +'<div class="detail-row"><span class="k">Produto:</span>'+c.descricao+'</div>'
+        +'<div class="chamado-actions">'+acoes+'</div></div>';
+    }).join('');
+  }
+
+  function motVerDetalhe(id){
+    motDetalhId=id;
+    const c=chamados.find(x=>x.id===id);
+    const si=statusInfo(c.status)||{label:'Em andamento',color:'var(--motorista)'};
+    const track=Array.from({length:11}).map((_,i)=>{const n=i+1; return '<div class="seg '+(n<(c.etapa||1)?'done':n===(c.etapa||1)?'current':'')+'"></div>';}).join('');
+    document.getElementById('mot-detalhe-content').innerHTML =
+      '<div class="page-title">Chamado #'+c.id+'</div>'
+      +'<div class="card"><div class="section-label">Status</div>'
+      +'<div class="status-badge" style="border-color:'+si.color+';color:'+si.color+';margin-bottom:14px"><span class="d" style="background:'+si.color+'"></span>'+si.label+'</div>'
+      +'<div class="etapa-track-label">Etapa '+(c.etapa||1)+'/11</div><div class="etapa-track">'+track+'</div></div>'
+      +'<div class="card"><div class="section-label">🗺️ Rastreamento</div>'
+      +'<div class="map-box"><div class="route-line"></div>'
+      +'<div class="pt origin"><div class="ic">🚚</div><div class="lbl">'+(c.localizacao||'—').split(' — ')[0]+'</div></div>'
+      +'<div class="pt dest"><div class="ic">🏢</div><div class="lbl">Centro de Distribuição</div></div></div>'
+      +'<div class="cronometro">'
+      +'<div class="item"><div class="k">Saída</div><div class="v">'+fmtDate(c.saidaEm)+' '+fmtTime(c.saidaEm)+'</div></div>'
+      +'<div class="item"><div class="k">Chegada estimada</div><div class="v">'+fmtDate(c.chegadaEstimada)+' '+fmtTime(c.chegadaEstimada)+'</div></div>'
+      +'<div class="item"><div class="k">Distância</div><div class="v">'+c.distanciaKm+' km</div></div>'
+      +'</div></div>'
+      +'<div class="card"><div class="section-label">📦 Dados</div>'
+      +'<div class="detail-grid">'
+      +'<div class="detail-row"><span class="k">ID:</span>'+c.idCarga+'</div>'
+      +'<div class="detail-row"><span class="k">Descrição:</span>'+c.descricao+'</div>'
+      +'<div class="detail-row"><span class="k">Peso:</span>'+c.peso+' kg</div>'
+      +'<div class="detail-row"><span class="k">Valor:</span>R$ '+Number(c.valor).toFixed(2)+'</div>'
+      +'</div><div class="detail-row"><span class="k">Motivo:</span>'+c.motivo+'</div></div>'
+      +(c.status==='em_transporte'
+        ? '<div class="actions"><button class="btn btn-primary" onclick="motAbrirConfirmacao('+c.id+')">Confirmar entrega no CD</button></div>'
+        : '');
+    motSwitchView('mot-detalhe');
+  }
+
+  function motAbrirConfirmacao(id){
+    motDetalhId=id;
+    document.getElementById('mot-modal-hora').textContent=fmtTime(new Date());
+    document.getElementById('mot-modal-confirmacao').classList.add('show');
+  }
+  function motConfirmarChegada(){
+    const c=chamados.find(x=>x.id===motDetalhId);
+    c.status='aguardando_verificacao'; c.etapa=3;
+    c.chegadaReal=new Date();
+    if(!c.timeline) c.timeline={};
+    c.timeline.chegadaCD=c.chegadaReal;
+    document.getElementById('mot-modal-confirmacao').classList.remove('show');
+    showToast('Chegada confirmada! Notificação enviada ao Agente CD.');
+    motFilter='concluidos';
+    motSwitchView('mot-lista');
+  }
+
+  validateForm();
+
+// Recuperar sessão
+const _sgdUser = sessionStorage.getItem('sgd_user') || '';
+const _sgdRole = sessionStorage.getItem('sgd_role') || '';
+if(!_sgdUser || !_sgdRole){
+  window.location.href = '../index.html';
+}
+
+function logout(){
+  sessionStorage.removeItem('sgd_user');
+  sessionStorage.removeItem('sgd_role');
+  window.location.href = '../index.html';
+}
+
+function navClick(btn, viewId){
+  const screen = btn.closest ? btn.closest('.screen') : document.querySelector('.screen');
+  if(screen){
+    screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    const t = document.getElementById(viewId); if(t) t.classList.add('active');
+    const tabs = btn.closest('nav.tabs');
+    if(tabs) tabs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  if(viewId==='view-cli-suporte') renderChatLivre && renderChatLivre();
+  else if(viewId==='view-sac-chat') renderSacChatList && renderSacChatList();
+  else if(viewId==='view-adm-dashboard') renderAdmDashboard && renderAdmDashboard();
+  else if(viewId==='view-adm-visao'){ renderAdmEtapaCards && renderAdmEtapaCards(chamados); renderAdmLista && renderAdmLista(); }
+  else if(viewId==='view-adm-perfis') renderAdmPerfis && renderAdmPerfis();
+}
+
+function showView(screenId, viewId){
+  const screen = document.getElementById(screenId); if(!screen) return;
+  screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const t = document.getElementById(viewId); if(t) t.classList.add('active');
+}
+
+function refreshScreen(screenId){
+  if(screenId==='screen-recebedor'){ renderRecFila&&renderRecFila(); renderRecConcluidos&&renderRecConcluidos(); }
+  if(screenId==='screen-sac'){ renderSacFila&&renderSacFila(); renderSacFinalizados&&renderSacFinalizados(); renderSacChatList&&renderSacChatList(); }
+  if(screenId==='screen-financeiro'){ renderFinFila&&renderFinFila(); renderFinProcessamento&&renderFinProcessamento(); }
+  if(screenId==='screen-admin'){ renderAdmLista&&renderAdmLista(); renderAdmPerfis&&renderAdmPerfis(); }
+  if(screenId==='screen-motorista'){ motRenderLista&&motRenderLista(); }
+  if(screenId==='screen-cliente'){ renderCliLista&&renderCliLista(); }
+}
+
+// Mostrar o screen correto e inicializar
+document.addEventListener('DOMContentLoaded', () => {
+  const screen = document.querySelector('.screen');
+  if(screen) screen.classList.add('show');
+  document.documentElement.style.setProperty('--accent',
+    {'motorista':'#e85d3d','recebedor':'#2fae95','sac':'#e0a83c',
+     'financeiro':'#4a78e0','admin':'#c9ccd1','cliente':'#6b7280'}[_sgdRole] || '#6b7280');
+  const unameEl = document.getElementById(_sgdRole+'-username') || document.getElementById('app-username') || document.getElementById('mot-username');
+  if(unameEl) unameEl.textContent = _sgdUser;
+  if(typeof seedChamados==='function') seedChamados();
+  if(typeof initFilterBars==='function') initFilterBars();
+  _initPage();
+});
+
+function _initPage(){
+  motValidateForm(); motRenderLista();
+  document.getElementById('mot-username').textContent = _sgdUser;
+}
+function switchView(v){
+  const s=document.getElementById('screen-motorista');
+  s.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  const t=document.getElementById(v); if(t) t.classList.add('active');
+  s.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  if(v==='mot-lista') motRenderLista();
+}
+
+</script>
+</body>
+</html>

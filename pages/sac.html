@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SGD · SAC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+
+  :root{
+    --bg:#12151a;
+    --surface:#1b1f26;
+    --surface-2:#20252d;
+    --surface-3:#262c35;
+    --border:#2c323c;
+    --text:#ecebe6;
+    --text-muted:#8b93a1;
+    --text-faint:#565e6b;
+
+    --motorista:#e85d3d;
+    --recebedor:#2fae95;
+    --sac:#e0a83c;
+    --financeiro:#4a78e0;
+    --admin:#c9ccd1;
+    --encerramento:#6b7280;
+    --accent:var(--encerramento);
+    --ok:#2fae95;
+    --warn:#e0a83c;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  a{color:inherit;}
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
+
+  /* =====================================================================
+     TELA DE LOGIN  (prefixo lg-)
+     ===================================================================== */
+  #login-screen{
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:32px;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(232,93,61,0.05), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(74,120,224,0.05), transparent 40%);
+  }
+
+  .lg-doc{
+    width:100%; max-width:920px;
+    display:grid; grid-template-columns:280px 1fr;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  .lg-stub{
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 14px),
+      var(--surface-2);
+    padding:36px 28px;
+    position:relative;
+    display:flex; flex-direction:column;
+    border-right:1px dashed var(--border);
+  }
+  .lg-stub::before, .lg-stub::after{
+    content:''; position:absolute; right:-9px;
+    width:18px; height:18px; background:var(--bg); border-radius:50%;
+  }
+  .lg-stub::before{ top:-9px; }
+  .lg-stub::after{ bottom:-9px; }
+
+  .lg-mark{
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:0.16em; color:var(--text-faint); text-transform:uppercase;
+  }
+  .lg-brand{
+    font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:700;
+    line-height:1.15; margin-top:10px;
+  }
+  .lg-brand span{
+    display:block; font-size:12px; font-weight:500;
+    font-family:'Inter', sans-serif; color:var(--text-muted);
+    margin-top:6px;
+  }
+  .lg-barcode{ margin:26px 0 30px; height:34px; display:flex; gap:2px; }
+  .lg-barcode i{ display:block; background:var(--text-faint); opacity:0.55; }
+
+  .lg-route{ margin-top:auto; display:flex; flex-direction:column; }
+  .lg-route-label{
+    font-family:'IBM Plex Mono', monospace; font-size:10px;
+    letter-spacing:0.14em; text-transform:uppercase; color:var(--text-faint);
+    margin-bottom:14px;
+  }
+  .lg-stop{
+    display:flex; align-items:center; gap:10px; padding:6px 0;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    color:var(--text-faint); position:relative;
+  }
+  .lg-stop:not(:last-child)::before{
+    content:''; position:absolute; left:3.5px; top:22px;
+    width:1px; height:calc(100% - 4px); background:var(--border);
+  }
+  .lg-stop .dot{ width:8px; height:8px; border-radius:50%; background:var(--text-faint); flex-shrink:0; z-index:1; }
+  .lg-stop.active{ color:var(--text); }
+  .lg-stop.active .dot{ background:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+  .lg-timestamp{
+    margin-top:22px; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    color:var(--text-faint); display:flex; justify-content:space-between;
+  }
+
+  .lg-panel{ padding:40px 44px; display:flex; flex-direction:column; }
+  .lg-panel h1{ font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600; margin-bottom:6px; }
+  .lg-panel .lg-sub{ font-size:13.5px; color:var(--text-muted); margin-bottom:28px; }
+
+  .lg-field{ margin-bottom:18px; }
+  .lg-field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin-bottom:8px;
+  }
+  .lg-field input{
+    width:100%; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:12px 14px; color:var(--text); font-size:14.5px;
+    font-family:'Inter', sans-serif; transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .lg-field input::placeholder{ color:var(--text-faint); }
+  .lg-field input:focus{
+    outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .lg-pw-wrap{ position:relative; }
+  .lg-pw-toggle{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:var(--text-faint);
+    font-family:'IBM Plex Mono', monospace; font-size:10px; letter-spacing:0.08em;
+    text-transform:uppercase; cursor:pointer; padding:4px 6px;
+  }
+  .lg-pw-toggle:hover{ color:var(--text-muted); }
+
+  .lg-role-label{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--text-faint); margin-bottom:10px; display:block;
+  }
+  .lg-roles{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:22px; }
+  .lg-role{
+    --rc: var(--text-faint);
+    border:1px solid var(--border); background:var(--surface-2); border-radius:8px;
+    padding:9px 8px; display:flex; align-items:center; gap:7px; cursor:pointer;
+    font-size:12px; color:var(--text-muted); transition:all .15s ease;
+  }
+  .lg-role .lg-rdot{ width:7px; height:7px; border-radius:50%; background:var(--rc); flex-shrink:0; }
+  .lg-role:hover{ background:#252b34; }
+  .lg-role.selected{
+    border-color:var(--rc); color:var(--text);
+    background:color-mix(in srgb, var(--rc) 10%, var(--surface-2));
+  }
+
+  .lg-row-between{ display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; font-size:13px; }
+  .lg-remember{ display:flex; align-items:center; gap:8px; color:var(--text-muted); cursor:pointer; user-select:none; }
+  .lg-remember input{ accent-color:var(--accent); }
+  .lg-row-between a{
+    color:var(--text-muted); text-decoration:none; border-bottom:1px solid var(--border);
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .lg-row-between a:hover{ color:var(--text); border-color:var(--text-muted); }
+
+  .lg-submit{
+    width:100%; padding:13px; border-radius:8px; border:none;
+    background:var(--accent); color:#12151a; font-weight:600; font-size:14.5px;
+    font-family:'Inter', sans-serif; cursor:pointer; transition:filter .15s ease, transform .1s ease;
+  }
+  .lg-submit:hover{ filter:brightness(1.08); }
+  .lg-submit:active{ transform:scale(0.99); }
+  .lg-submit:disabled{ opacity:0.6; cursor:not-allowed; }
+
+  .lg-status-line{
+    margin-top:16px; font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    color:var(--text-faint); display:none; align-items:center; gap:8px;
+    padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2);
+  }
+  .lg-status-line.show{ display:flex; }
+  .lg-status-line .sdot{ width:7px; height:7px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+
+  .lg-foot{ margin-top:auto; padding-top:24px; font-size:11.5px; color:var(--text-faint); text-align:center; }
+
+  @media (max-width:640px){
+    .lg-doc{ grid-template-columns:1fr; }
+    .lg-stub{ border-right:none; border-bottom:1px dashed var(--border); flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px; }
+    .lg-stub::before, .lg-stub::after{ display:none; }
+    .lg-route{ margin-top:0; }
+    .lg-roles{ grid-template-columns:repeat(2,1fr); }
+  }
+
+  /* =====================================================================
+     PAINEL DO MOTORISTA (app)
+     ===================================================================== */
+  .screen{ display:none; }
+  .screen.show{ display:block; }
+
+  .screen{
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(232,93,61,0.06), transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(74,120,224,0.04), transparent 40%);
+  }
+
+  /* ---- extras: risco, progresso de reembolso, timeline do cliente ---- */
+  .risk-pill{
+    display:inline-flex; align-items:center; gap:6px;
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    padding:3px 9px; border-radius:20px; border:1px solid var(--border);
+  }
+  .risk-pill .d{ width:6px; height:6px; border-radius:50%; }
+
+  .progress-wrap{ margin-bottom:16px; }
+  .progress-track{
+    height:8px; border-radius:6px; background:var(--surface-2);
+    border:1px solid var(--border); overflow:hidden; margin-bottom:6px;
+  }
+  .progress-fill{
+    height:100%; background:var(--accent); border-radius:6px;
+    transition:width .4s ease; width:0%;
+  }
+  .progress-label{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-faint); display:flex; justify-content:space-between; }
+
+  .log-list{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  .log-list .l{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--text-muted); }
+  .log-list .l .t{ color:var(--text-faint); margin-right:8px; }
+
+  .tl{ display:flex; flex-direction:column; }
+  .tl-step{
+    display:flex; align-items:flex-start; gap:12px; padding:8px 0; position:relative;
+  }
+  .tl-step:not(:last-child)::before{
+    content:''; position:absolute; left:9px; top:26px; width:1px; height:calc(100% - 6px);
+    background:var(--border);
+  }
+  .tl-step .c{
+    width:19px; height:19px; border-radius:50%; flex-shrink:0;
+    border:1.5px solid var(--border); background:var(--surface-2);
+    display:flex; align-items:center; justify-content:center; font-size:10.5px; z-index:1;
+  }
+  .tl-step.done .c{ background:var(--ok); border-color:var(--ok); color:#12151a; }
+  .tl-step.current .c{ background:var(--accent); border-color:var(--accent); color:#12151a; }
+  .tl-step .info{ padding-top:1px; }
+  .tl-step .label{ font-size:13.5px; color:var(--text-muted); }
+  .tl-step.done .label, .tl-step.current .label{ color:var(--text); font-weight:500; }
+  .tl-step .time{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-faint); margin-top:2px; }
+
+  header{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 26px;
+    background:rgba(27,31,38,0.9);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .brandmark{ display:flex; align-items:center; gap:10px; }
+  .brandmark .logo{ font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:16px; letter-spacing:0.02em; }
+  .brandmark .div{ width:1px; height:16px; background:var(--border); }
+  .brandmark .role{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--text-muted);
+  }
+
+  nav.tabs{ display:flex; gap:6px; background:var(--surface-2); border:1px solid var(--border); padding:4px; border-radius:10px; }
+  nav.tabs button{
+    border:none; background:transparent; color:var(--text-muted);
+    font-family:'Inter', sans-serif; font-size:13px; font-weight:500;
+    padding:8px 16px; border-radius:7px; cursor:pointer; transition:all .15s ease;
+    display:flex; align-items:center; gap:7px;
+  }
+  nav.tabs button.active{ background:var(--surface-3); color:var(--text); box-shadow:0 0 0 1px var(--border); }
+  nav.tabs button .n{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; background:var(--motorista);
+    color:#12151a; border-radius:20px; padding:1px 6px; display:none;
+  }
+  nav.tabs button .n.show{ display:inline-block; }
+
+  .profile{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .profile .dot{
+    width:8px; height:8px; border-radius:50%; background:var(--motorista);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--motorista) 25%, transparent);
+  }
+  .profile .exit{
+    color:var(--text-faint); text-decoration:none; font-size:12px;
+    border-bottom:1px solid var(--border); margin-left:6px; cursor:pointer; background:none; border-left:none; border-top:none; border-right:none; font-family:inherit;
+  }
+  .profile .exit:hover{ color:var(--text-muted); }
+
+  main{ max-width:920px; margin:0 auto; padding:28px 20px 80px; }
+
+  .view{ display:none; }
+  .view.active{ display:block; animation:fadeIn .25s ease; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  .page-title{ font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600; margin-bottom:4px; }
+  .page-sub{ font-size:13.5px; color:var(--text-muted); margin-bottom:24px; }
+
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px 24px; margin-bottom:18px; }
+
+  .section-label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--text-faint); display:flex; align-items:center; gap:8px; margin-bottom:14px;
+  }
+
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:12.5px; color:var(--text-muted); margin-bottom:6px; }
+  .field input, .field textarea{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:11px 13px; color:var(--text); font-size:14px; font-family:'Inter', sans-serif;
+    transition:border-color .15s ease, box-shadow .15s ease; resize:vertical;
+  }
+  .field input:focus, .field textarea:focus{
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .field input::placeholder, .field textarea::placeholder{ color:var(--text-faint); }
+
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  .gps-row{ display:flex; gap:10px; }
+  .gps-row input{ flex:1; }
+  .btn-ghost{
+    white-space:nowrap; border:1px solid var(--border); background:var(--surface-2);
+    color:var(--text-muted); padding:0 16px; border-radius:8px; font-size:13px;
+    cursor:pointer; transition:all .15s ease;
+  }
+  .btn-ghost:hover{ border-color:var(--accent); color:var(--text); }
+
+  .motivo-group{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .motivo-pill{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:9px 14px; border-radius:20px; font-size:13px; cursor:pointer;
+    transition:all .15s ease; display:flex; align-items:center; gap:7px;
+  }
+  .motivo-pill .r{ width:7px; height:7px; border-radius:50%; border:1.5px solid var(--text-faint); }
+  .motivo-pill.selected{ border-color:var(--accent); color:var(--text); background:color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+  .motivo-pill.selected .r{ background:var(--accent); border-color:var(--accent); }
+  .motivo-outro-input{ display:none; margin-top:4px; }
+  .motivo-outro-input.show{ display:block; }
+
+  .photo-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .photo-slot{
+    border:1.5px dashed var(--border); border-radius:10px; padding:14px; text-align:center;
+    background:var(--surface-2); transition:border-color .15s ease; position:relative;
+  }
+  .photo-slot.done{ border-style:solid; border-color:var(--ok); }
+  .photo-slot .thumb{
+    width:100%; height:76px; border-radius:7px; background:var(--surface-3);
+    display:flex; align-items:center; justify-content:center; margin-bottom:10px;
+    overflow:hidden; color:var(--text-faint); font-size:22px;
+  }
+  .photo-slot .thumb img{ width:100%; height:100%; object-fit:cover; }
+  .photo-slot .name{ font-size:12px; color:var(--text-muted); margin-bottom:8px; min-height:15px; }
+  .photo-slot button{
+    width:100%; border:1px solid var(--border); background:var(--surface-3);
+    color:var(--text-muted); padding:7px; border-radius:7px; font-size:12px; cursor:pointer;
+  }
+  .photo-slot.done button{ border-color:var(--ok); color:var(--ok); }
+  .photo-slot .check{
+    position:absolute; top:8px; right:8px; width:18px; height:18px; border-radius:50%;
+    background:var(--ok); color:#12151a; font-size:11px; display:none; align-items:center; justify-content:center;
+  }
+  .photo-slot.done .check{ display:flex; }
+  .photo-slot input[type=file]{ display:none; }
+
+  .doc-row{
+    display:flex; align-items:center; justify-content:space-between; border:1px solid var(--border);
+    background:var(--surface-2); border-radius:8px; padding:11px 14px; margin-bottom:10px;
+  }
+  .doc-row .info{ display:flex; align-items:center; gap:10px; font-size:13.5px; }
+  .doc-row .info .ic{ color:var(--text-faint); }
+  .doc-row .name{ color:var(--text-muted); font-size:12.5px; }
+  .doc-row.done{ border-color:var(--ok); }
+  .doc-row.done .name{ color:var(--ok); }
+  .doc-row button{
+    border:1px solid var(--border); background:var(--surface-3); color:var(--text-muted);
+    padding:6px 12px; border-radius:7px; font-size:12px; cursor:pointer;
+  }
+  .doc-row input[type=file]{ display:none; }
+
+  textarea{ min-height:80px; }
+
+  .checklist{ display:flex; flex-direction:column; gap:8px; }
+  .checklist .item{ display:flex; align-items:center; gap:9px; font-size:13px; color:var(--text-faint); }
+  .checklist .item .c{
+    width:16px; height:16px; border-radius:5px; border:1.5px solid var(--border);
+    display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0;
+  }
+  .checklist .item.ok{ color:var(--text); }
+  .checklist .item.ok .c{ background:var(--ok); border-color:var(--ok); color:#12151a; }
+
+  .actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+  .btn{ padding:11px 22px; border-radius:8px; border:none; font-size:14px; font-weight:600; cursor:pointer; font-family:'Inter', sans-serif; transition:filter .15s ease, transform .1s ease; }
+  .btn:active{ transform:scale(0.98); }
+  .btn-primary{ background:var(--accent); color:#12151a; }
+  .btn-primary:hover{ filter:brightness(1.1); }
+  .btn-primary:disabled{ opacity:0.4; cursor:not-allowed; filter:none; }
+  .btn-secondary{ background:var(--surface-2); color:var(--text-muted); border:1px solid var(--border); }
+  .btn-secondary:hover{ color:var(--text); }
+
+  .filter-tabs{ display:flex; gap:8px; margin-bottom:20px; }
+  .filter-tabs button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:8px 15px; border-radius:20px; font-size:12.5px; cursor:pointer;
+    font-family:'IBM Plex Mono', monospace; letter-spacing:0.03em; transition:all .15s ease;
+  }
+  .filter-tabs button.active{ border-color:var(--accent); color:var(--text); background:color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
+
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--text-faint); font-size:13.5px; }
+  .empty-state .ic{ font-size:34px; margin-bottom:10px; opacity:0.5; }
+
+  .chamado-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin-bottom:14px; }
+  .chamado-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .chamado-id{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:15.5px; display:flex; align-items:center; gap:9px; }
+  .status-badge{
+    display:inline-flex; align-items:center; gap:6px; font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; letter-spacing:0.05em; text-transform:uppercase; padding:4px 10px; border-radius:20px; border:1px solid var(--border);
+  }
+  .status-badge .d{ width:6px; height:6px; border-radius:50%; }
+
+  .chamado-meta{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  .meta-item{ font-size:12.5px; }
+  .meta-item .k{ color:var(--text-faint); margin-bottom:3px; }
+  .meta-item .v{ color:var(--text); font-weight:500; }
+
+  .etapa-track{ display:flex; align-items:center; gap:4px; margin-bottom:16px; }
+  .etapa-track .seg{ flex:1; height:4px; border-radius:3px; background:var(--surface-3); }
+  .etapa-track .seg.done{ background:var(--ok); }
+  .etapa-track .seg.current{ background:var(--accent); }
+  .etapa-track-label{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-faint); margin-bottom:8px; }
+
+  .chamado-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chamado-actions button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:9px 15px; border-radius:8px; font-size:12.5px; cursor:pointer; transition:all .15s ease;
+  }
+  .chamado-actions button:hover{ color:var(--text); border-color:var(--text-muted); }
+  .chamado-actions button.primary{ background:var(--accent); color:#12151a; border-color:var(--accent); font-weight:600; }
+  .chamado-actions button.primary:hover{ filter:brightness(1.1); }
+  .chamado-actions button:disabled{ opacity:.4; cursor:not-allowed; filter:none; }
+
+  .back-link{
+    display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); font-size:13px;
+    text-decoration:none; cursor:pointer; margin-bottom:16px; border:none; background:none;
+  }
+  .back-link:hover{ color:var(--text); }
+
+  .map-box{
+    height:180px; border-radius:10px; border:1px solid var(--border);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 22px, rgba(255,255,255,0.025) 22px 23px),
+      repeating-linear-gradient(90deg, transparent 0 22px, rgba(255,255,255,0.025) 22px 23px),
+      var(--surface-2);
+    position:relative; overflow:hidden; margin-bottom:14px;
+  }
+  .map-box .route-line{ position:absolute; left:12%; right:14%; top:50%; height:2px; background:var(--text-faint); opacity:0.5; }
+  .map-box .pt{ position:absolute; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .map-box .pt.origin{ left:10%; }
+  .map-box .pt.dest{ right:10%; }
+  .map-box .pt .ic{ width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .map-box .pt.origin .ic{ background:var(--motorista); }
+  .map-box .pt.dest .ic{ background:var(--surface-3); border:1.5px solid var(--recebedor); }
+  .map-box .pt .lbl{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--text-faint); white-space:nowrap; }
+
+  .cronometro{ display:flex; gap:24px; }
+  .cronometro .item .k{ font-size:11.5px; color:var(--text-faint); margin-bottom:4px; }
+  .cronometro .item .v{ font-family:'IBM Plex Mono', monospace; font-size:14.5px; color:var(--text); }
+
+  .detail-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:6px; }
+  .detail-row{ font-size:13px; margin-bottom:8px; }
+  .detail-row .k{ color:var(--text-faint); margin-right:6px; }
+
+  .thumb-row{ display:flex; gap:10px; margin-top:10px; }
+  .thumb-row .t{ width:64px; height:56px; border-radius:7px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden; }
+  .thumb-row .t img{ width:100%; height:100%; object-fit:cover; }
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(10,12,15,0.7); display:none; align-items:center;
+    justify-content:center; z-index:100; padding:20px; backdrop-filter:blur(3px);
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:28px 26px;
+    max-width:420px; width:100%; box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+  .modal h2{ font-family:'Space Grotesk', sans-serif; font-size:18px; font-weight:600; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+  .modal .sub{ font-size:13px; color:var(--text-muted); margin-bottom:18px; }
+  .modal .row{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px; }
+  .modal .row .k{ color:var(--text-faint); }
+  .modal .actions{ margin-top:20px; justify-content:stretch; }
+  .modal .actions button{ flex:1; }
+
+  .toast{
+    position:fixed; top:20px; right:20px; z-index:200; background:var(--surface-3);
+    border:1px solid var(--ok); color:var(--text); padding:13px 18px; border-radius:10px;
+    font-size:13.5px; display:flex; align-items:center; gap:10px;
+    box-shadow:0 12px 30px -10px rgba(0,0,0,0.5); transform:translateX(120%);
+    transition:transform .3s ease; max-width:340px;
+  }
+  .toast.show{ transform:translateX(0); }
+  .toast .d{ width:8px; height:8px; border-radius:50%; background:var(--ok); flex-shrink:0; }
+
+  @media(max-width:720px){
+    .grid2, .chamado-meta, .detail-grid{ grid-template-columns:1fr 1fr; }
+    .photo-grid{ grid-template-columns:1fr; }
+    header{ flex-wrap:wrap; gap:10px; }
+    nav.tabs{ order:3; width:100%; }
+  }
+
+  /* ---- chat ---- */
+  .chat-wrap{
+    display:flex; flex-direction:column; gap:10px;
+    max-height:420px; overflow-y:auto;
+    padding:4px 2px;
+  }
+  .chat-bubble-row{ display:flex; min-width:0; }
+  .chat-bubble-row.mine{ justify-content:flex-end; }
+  .chat-bubble-row.theirs{ justify-content:flex-start; }
+  .chat-bubble-row > div{ min-width:0; max-width:75%; }
+  .chat-bubble{
+    padding:10px 14px; border-radius:14px;
+    font-size:13.5px; line-height:1.55;
+    word-break:break-word;
+    overflow-wrap:anywhere;
+    white-space:pre-wrap;
+  }
+  .chat-bubble-row.mine .chat-bubble{
+    background:var(--accent); color:#12151a; border-bottom-right-radius:4px;
+  }
+  .chat-bubble-row.theirs .chat-bubble{
+    background:var(--surface-2); color:var(--text); border-bottom-left-radius:4px;
+  }
+  .chat-meta{
+    font-size:10.5px; color:var(--text-faint); margin-top:3px;
+    text-align:right; white-space:nowrap;
+  }
+  .chat-bubble-row.theirs .chat-meta{ text-align:left; }
+
+  /* mensagem de boas-vindas do bot */
+  .chat-bot-msg{
+    display:flex; align-items:flex-start; gap:10px; padding:12px 14px;
+    background:var(--surface-2); border:1px solid var(--border);
+    border-radius:12px; margin-bottom:4px;
+  }
+  .chat-bot-avatar{
+    width:32px; height:32px; border-radius:50%;
+    background:var(--sac); display:flex; align-items:center; justify-content:center;
+    font-size:15px; flex-shrink:0;
+  }
+  .chat-bot-text{ font-size:13.5px; line-height:1.55; color:var(--text); word-break:break-word; overflow-wrap:anywhere; }
+  .chat-bot-text strong{ color:var(--text); }
+
+  /* garantir que o card do chat não vaze */
+  [id$="-chat-content"] .card,
+  #cli-suporte-content .card{
+    min-width:0; overflow:hidden;
+  }
+
+  /* campo de texto + botão */
+  .chat-inputrow{ display:flex; gap:10px; margin-top:14px; }
+  .chat-inputrow input{
+    flex:1; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:11px 13px; color:var(--text);
+    font-family:'Inter', sans-serif; font-size:14px;
+    transition:border-color .15s ease;
+  }
+  .chat-inputrow input:focus{ outline:none; border-color:var(--accent); }
+  .chat-inputrow input::placeholder{ color:var(--text-faint); }
+
+  /* campo extra do chat livre (nº de pedido + motivo) */
+  .chat-extras{
+    display:flex; flex-direction:column; gap:10px;
+    margin-bottom:14px;
+  }
+  .chat-extras .row{ display:flex; gap:10px; }
+  .chat-extras input, .chat-extras textarea{
+    flex:1; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 13px; color:var(--text); font-size:13.5px;
+    font-family:'Inter', sans-serif;
+  }
+  .chat-extras input:focus, .chat-extras textarea:focus{ outline:none; border-color:var(--accent); }
+  .chat-extras .badge{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--text-faint); padding:3px 8px;
+    border:1px solid var(--border); border-radius:4px; align-self:center; white-space:nowrap;
+  }
+
+  /* ---- admin ---- */
+  .adm-etapa-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; cursor:pointer; transition:border-color .15s ease;
+  }
+  .adm-etapa-card:hover{ border-color:var(--accent); }
+  .adm-etapa-card .cnt{
+    font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700;
+    line-height:1; margin-bottom:4px;
+  }
+  .adm-etapa-card .lbl{ font-size:12px; color:var(--text-muted); }
+  .adm-etapa-card .dot-l{
+    width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:5px;
+  }
+
+  .adm-process-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:18px 20px; margin-bottom:12px;
+  }
+  .adm-process-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:10px; flex-wrap:wrap; }
+  .adm-process-id{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px; }
+  .adm-process-meta{ display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; margin-bottom:10px; }
+  .adm-process-meta .k{ color:var(--text-faint); }
+  .adm-process-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .adm-process-actions button{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted);
+    padding:8px 14px; border-radius:8px; font-size:12.5px; cursor:pointer;
+  }
+  .adm-process-actions button:hover{ border-color:var(--text-muted); color:var(--text); }
+  .adm-process-actions button.primary{ background:var(--accent); color:#12151a; border-color:var(--accent); font-weight:600; }
+
+  /* dashboard cards */
+  .dash-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-bottom:20px; }
+  .dash-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:16px 18px;
+  }
+  .dash-card .val{ font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; }
+  .dash-card .lbl{ font-size:12.5px; color:var(--text-muted); margin-top:4px; }
+
+  .bar-chart{ display:flex; flex-direction:column; gap:10px; }
+  .bar-row{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .bar-row .bar-label{ width:200px; flex-shrink:0; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-row .bar-track{ flex:1; height:8px; background:var(--surface-2); border-radius:5px; overflow:hidden; }
+  .bar-row .bar-fill{ height:100%; border-radius:5px; }
+  .bar-row .bar-val{ width:60px; text-align:right; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-faint); }
+
+  .funnel{ display:flex; flex-direction:column; gap:6px; }
+  .funnel-row{ display:flex; align-items:center; gap:10px; }
+  .funnel-row .flabel{ width:220px; font-size:13px; color:var(--text-muted); flex-shrink:0; }
+  .funnel-row .fbar{ height:20px; border-radius:4px; background:var(--accent); opacity:.85; min-width:4px; }
+  .funnel-row .fval{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-faint); white-space:nowrap; }
+
+  /* gestão de perfis */
+  .perfis-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  .perfis-table th{ text-align:left; font-size:11px; font-family:'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--text-faint); padding:10px 14px; border-bottom:1px solid var(--border); }
+  .perfis-table td{ padding:12px 14px; border-bottom:1px solid var(--border-soft,#252b34); }
+  .perfis-table tr:hover td{ background:var(--surface-2); }
+  .role-badge{
+    font-size:11px; padding:3px 9px; border-radius:20px;
+    border:1px solid currentColor; font-family:'IBM Plex Mono',monospace;
+    letter-spacing:.04em;
+  }
+  .senha-prov{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--warn); }
+  .senha-ok{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ok); }
+
+  /* ---- barra de filtros reutilizável ---- */
+  .filter-bar{
+    display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;
+    margin-bottom:18px; background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:14px 16px;
+  }
+  .ffield{ display:flex; flex-direction:column; gap:6px; min-width:112px; }
+  .ffield label{
+    font-size:10.5px; color:var(--text-faint); font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.05em; text-transform:uppercase;
+  }
+  .ffield input, .ffield select{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:8px 10px; color:var(--text); font-size:13px; font-family:'Inter', sans-serif;
+  }
+  .ffield input:focus, .ffield select:focus{ outline:none; border-color:var(--accent); }
+  .filter-bar .btn-ghost{ padding:0 14px; height:34px; }
+
+</style>
+</head>
+<body>
+<div id="screen-sac" class="screen">
+  <header>
+    <div class="brandmark">
+      <span class="logo">SGD</span>
+      <span class="div"></span>
+      <span class="role">Painel do SAC</span>
+    </div>
+    <nav class="tabs">
+      <button class="active" data-view="view-sac-fila" onclick="navClick(this,'view-sac-fila')">🟡 Fila do SAC</button>
+      <button data-view="view-sac-finalizados" onclick="navClick(this,'view-sac-finalizados')">✅ Finalizados</button>
+      <button data-view="view-sac-chat" onclick="navClick(this,'view-sac-chat')">💬 Mensagens</button>
+    </nav>
+    <div class="profile">
+      <span class="dot" style="background:var(--sac); box-shadow:0 0 0 3px color-mix(in srgb, var(--sac) 25%, transparent);"></span>
+      <span id="sac-username">Paula Mendes</span>
+      <button class="exit" onclick="logout()">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- FILA DO SAC (etapa 5) -->
+    <section class="view active" id="view-sac-fila">
+      <div class="page-title">Fila de devoluções</div>
+      <div class="page-sub">Chamados aguardando tratativa do SAC.</div>
+      <div class="card" id="sac-resumo"></div>
+      <div id="fb-sacFila"></div>
+      <div id="sac-fila-list"></div>
+    </section>
+
+    <!-- TRATATIVA DO SAC (etapa 6) -->
+    <section class="view" id="view-sac-tratativa">
+      <button class="back-link" onclick="navClick(document.querySelector('#screen-sac [data-view=\'view-sac-fila\']'),'view-sac-fila')">← Voltar para a fila</button>
+      <div id="sac-tratativa-content"></div>
+    </section>
+
+    <!-- FINALIZADOS -->
+    <section class="view" id="view-sac-finalizados">
+      <div class="page-title">Finalizados pelo SAC</div>
+      <div class="page-sub">Chamados encaminhados ao financeiro ou rejeitados.</div>
+      <div id="fb-sacFin"></div>
+      <div id="sac-finalizados-list"></div>
+    </section>
+
+    <!-- MENSAGENS / CHAT -->
+    <section class="view" id="view-sac-chat">
+      <div class="page-title">Mensagens</div>
+      <div class="page-sub">Converse diretamente com os clientes sobre cada devolução.</div>
+      <div id="sac-chat-list"></div>
+    </section>
+
+    <section class="view" id="view-sac-chat-thread">
+      <button class="back-link" onclick="navClick(document.querySelector(&quot;#screen-sac [data-view='view-sac-chat']&quot;),'view-sac-chat')">← Voltar para mensagens</button>
+      <div id="sac-chat-content"></div>
+    </section>
+  </main>
+</div>
+<div class="modal-overlay" id="mot-modal-confirmacao">
+    <div class="modal">
+      <h2>✓ Confirmação de entrega</h2>
+      <div class="sub">Você chegou no centro de distribuição?</div>
+      <div class="row"><span class="k">📍 Local</span><span>Centro de Distribuição</span></div>
+      <div class="row"><span class="k">⏰ Hora</span><span id="mot-modal-hora"></span></div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('mot-modal-confirmacao').classList.remove('show')">Ainda não cheguei</button>
+        <button class="btn btn-primary" onclick="motConfirmarChegada()">Confirmar chegada</button>
+      </div>
+    </div>
+<div class="modal-overlay" id="modal-trocar-senha">
+  <div class="modal" style="max-width:420px;">
+    <h2>🔐 Primeiro acesso</h2>
+    <div class="sub">Sua senha é provisória. Crie uma senha definitiva para continuar.</div>
+    <div class="field"><label>Nova senha</label><input type="password" id="ts-nova" placeholder="Mínimo 6 caracteres"></div>
+    <div class="field"><label>Confirmar senha</label><input type="password" id="ts-confirma" placeholder="Repita a senha"></div>
+    <div id="ts-erro" style="font-size:12.5px; color:var(--motorista); margin-bottom:10px; display:none;"></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="salvarNovaSenha()">Salvar e continuar</button>
+    </div>
+  </div>
+<div class="modal-overlay" id="modal-confirmacao">
+  <div class="modal">
+    <h2>✓ Confirmação de entrega</h2>
+    <div class="sub">Você chegou no centro de distribuição?</div>
+    <div class="row"><span class="k">📍 Local</span><span id="modal-local"></span></div>
+    <div class="row"><span class="k">⏰ Hora de chegada</span><span id="modal-hora"></span></div>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Ainda não cheguei</button>
+      <button class="btn btn-primary" onclick="confirmarChegada()">Confirmar chegada</button>
+    </div>
+  </div>
+<div class="modal-overlay" id="modal-docs-preview">
+  <div class="modal" style="max-width:540px">
+    <h2>📎 Documentação do chamado</h2>
+    <div class="sub" id="docs-preview-sub"></div>
+    <div id="docs-preview-content" style="max-height:60vh; overflow-y:auto;"></div>
+    <div class="actions"><button class="btn btn-secondary" onclick="closeDocsPreview()">Fechar</button></div>
+  </div>
+<div class="toast" id="toast"><span class="d"></span><span id="toast-text"></span></div>
+<script>
+/* =====================================================================
+     LOGIN
+     ===================================================================== */
+  const roleColors = {
+    motorista:'#e85d3d', recebedor:'#2fae95', sac:'#e0a83c',
+    financeiro:'#4a78e0', admin:'#c9ccd1', cliente:'#6b7280'
+  };
+  const roleNames = {
+    motorista:'Motorista', recebedor:'Agente CD', sac:'SAC',
+    financeiro:'Financeiro', admin:'Admin', cliente:'Cliente'
+  };
+
+  const lgRoleEls = document.querySelectorAll('.lg-role');
+  const lgStops = document.querySelectorAll('.lg-stop');
+
+  function setLgRole(role){
+    lgRoleEls.forEach(el => el.classList.toggle('selected', el.dataset.role === role));
+    document.documentElement.style.setProperty('--accent', roleColors[role]);
+    lgStops.forEach(s => s.classList.toggle('active', s.dataset.role === role));
+  }
+  lgRoleEls.forEach(el => el.addEventListener('click', () => setLgRole(el.dataset.role)));
+
+  const lgBarcode = document.getElementById('lg-barcode');
+  for(let i=0;i<28;i++){
+    const bar = document.createElement('i');
+    bar.style.width = (Math.random() > 0.7 ? 3 : 1.5) + 'px';
+    bar.style.opacity = (0.25 + Math.random()*0.5).toFixed(2);
+    lgBarcode.appendChild(bar);
+  }
+
+  const lgPassInput = document.getElementById('lg-pass');
+  document.getElementById('lg-pw-toggle').addEventListener('click', () => {
+    const isPw = lgPassInput.type === 'password';
+    lgPassInput.type = isPw ? 'text' : 'password';
+    document.getElementById('lg-pw-toggle').textContent = isPw ? 'ocultar' : 'mostrar';
+  });
+
+  function updateLgClock(){
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('lg-clock-date').textContent = `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
+    document.getElementById('lg-clock-time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+  updateLgClock();
+  setInterval(updateLgClock, 1000*15);
+
+  const loginForm = document.getElementById('login-form');
+  const lgStatusLine = document.getElementById('lg-status-line');
+  const lgStatusText = document.getElementById('lg-status-text');
+  const lgSubmitBtn = document.getElementById('lg-submit-btn');
+
+  loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const user = document.getElementById('lg-user').value.trim();
+    const pass = lgPassInput.value;
+    const selectedRole = document.querySelector('.lg-role.selected').dataset.role;
+
+    if(!user || !pass){
+      lgStatusLine.classList.add('show');
+      lgStatusText.textContent = 'Preencha usuário e senha para continuar.';
+      return;
+    }
+
+    lgSubmitBtn.textContent = 'Verificando...';
+    lgSubmitBtn.disabled = true;
+
+    const implementedRoles = ['motorista','recebedor','sac','financeiro','cliente','admin'];
+
+    setTimeout(() => {
+      if(implementedRoles.includes(selectedRole)){
+        lgStatusLine.classList.add('show');
+        lgStatusText.textContent = `Login validado. Redirecionando para o painel de ${roleNames[selectedRole]}...`;
+        setTimeout(() => enterApp(user, selectedRole), 500);
+        return;
+      }
+      lgStatusLine.classList.add('show');
+      lgStatusText.textContent = `Painel de ${roleNames[selectedRole]} ainda não implementado — em breve.`;
+      lgSubmitBtn.textContent = 'Entrar';
+      lgSubmitBtn.disabled = false;
+    }, 700);
+  });
+
+  function enterApp(username, role){
+    document.getElementById('login-screen').style.display = 'none';
+
+/* ────────────────────────────────────────────────────────────────────
+   utils.js — Utilitários compartilhados
+   fmtDate, fmtTime, showToast, statusInfo, calcPrioridade,
+   riskColor, openDocsPreview, closeDocsPreview, fixCaptureAttrs
+   ──────────────────────────────────────────────────────────────────── */
+
+/* ─── Formatação de datas ─── */
+function fmtTime(d){
+  return d instanceof Date && !isNaN(d)
+    ? d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })
+    : '—';
+}
+
+function fmtDate(d){
+  return d instanceof Date && !isNaN(d)
+    ? d.toLocaleDateString('pt-BR')
+    : '—';
+}
+
+/* ─── Toast de notificação ─── */
+let _toastTimer = null;
+function showToast(msg){
+  const toast = document.getElementById('toast');
+  if(!toast) return;
+  document.getElementById('toast-text').textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('show'), 3800);
+}
+
+/* ─── Status de cada etapa do fluxo ─── */
+function statusInfo(status){
+  const map = {
+    em_transporte:            { label:'Em andamento',                    color:'var(--motorista)' },
+    aguardando_verificacao:   { label:'Aguardando verificação no CD',   color:'var(--recebedor)' },
+    comprovacao_pendente:     { label:'Comprovação pendente',           color:'var(--recebedor)' },
+    fila_sac:                 { label:'Na fila do SAC',                 color:'var(--sac)' },
+    tratativa_sac:            { label:'Em tratativa (SAC)',             color:'var(--sac)' },
+    fila_financeiro:          { label:'Em fila financeira',             color:'var(--financeiro)' },
+    reembolso_processando:    { label:'Reembolso em processamento',     color:'var(--financeiro)' },
+    reembolso_concluido:      { label:'Reembolso concluído',            color:'var(--ok)' },
+    rejeitado_recebedor:      { label:'Rejeitado na verificação',       color:'var(--motorista)' },
+    rejeitado_sac:            { label:'Rejeitado pelo SAC',             color:'var(--motorista)' },
+    rejeitado_financeiro:     { label:'Rejeitado no financeiro',        color:'var(--motorista)' },
+  };
+  return map[status] || null;
+}
+
+/* ─── Prioridade baseada no valor ─── */
+function calcPrioridade(valor){
+  const v = Number(valor);
+  return v >= 1000 ? 'Alta' : v >= 300 ? 'Média' : 'Baixa';
+}
+
+/* ─── Cor de risco do cliente ─── */
+function riskColor(r){
+  return r === 'Baixo' ? 'var(--ok)' : r === 'Médio' ? 'var(--warn)' : 'var(--motorista)';
+}
+
+/* ─── Câmera traseira: garante capture=environment após innerHTML ─── */
+function fixCaptureAttrs(){
+  document.querySelectorAll('input[type="file"][accept*="image"]').forEach(el => {
+    el.setAttribute('capture', 'environment');
+  });
+}
+
+/* ─── Pré-visualização de documentos (modal global) ─── */
+function openDocsPreview(id){
+  const c = chamados.find(x => x.id === id);
+  if(!c) return;
+  document.getElementById('docs-preview-sub').textContent = `Chamado #${c.id} · ${c.descricao}`;
+  document.getElementById('docs-preview-content').innerHTML = `
+    <div class="detail-row"><span class="k">ID da carga:</span>${c.idCarga}</div>
+    <div class="detail-row"><span class="k">Descrição:</span>${c.descricao}</div>
+    <div class="detail-row"><span class="k">Valor declarado:</span>R$ ${Number(c.valor||0).toFixed(2)}</div>
+    <div class="detail-row"><span class="k">Motivo (cliente):</span>${c.motivo}</div>
+    ${c.obs ? `<div class="detail-row"><span class="k">Observações:</span>${c.obs}</div>` : ''}
+
+    <div class="section-label" style="margin-top:14px">📷 Fotos da abertura (cliente)</div>
+    <div class="thumb-row">
+      ${Object.values(c.fotos||{}).filter(Boolean)
+        .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+        || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+    </div>
+
+    ${c.fotosVerificacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da verificação (Agente CD)</div>
+      <div class="thumb-row">
+        ${Object.values(c.fotosVerificacao).filter(Boolean)
+          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+      </div>` : ''}
+
+    ${c.comprovacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da comprovação (CD)</div>
+      <div class="thumb-row">
+        ${Object.values(c.comprovacao.fotos||{}).filter(Boolean)
+          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
+          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
+      </div>
+      <div class="detail-row" style="margin-top:8px">
+        <span class="k">Documentos do CD:</span>
+        ${Object.values(c.comprovacao.docs||{}).filter(Boolean).join(', ') || '—'}
+      </div>` : ''}
+
+    <div class="section-label" style="margin-top:14px">📎 Documentos anexados</div>
+    <div class="detail-row">
+      ${Object.entries(c.docs||{})
+        .map(([k,v]) => v ? `${k.replace('-arq','')}: ${v}` : null)
+        .filter(Boolean).join(' · ') || '—'}
+    </div>
+  `;
+  document.getElementById('modal-docs-preview').classList.add('show');
+}
+
+function closeDocsPreview(){
+  document.getElementById('modal-docs-preview').classList.remove('show');
+}
+
+/* ─── Utilitário: mostrar uma view dentro de um screen ─── */
+function showView(screenId, viewId){
+  const screen = document.getElementById(screenId);
+  if(!screen) return;
+  screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const target = document.getElementById(viewId);
+  if(target) target.classList.add('active');
+}
+
+
+/* ────────────────────────────────────────────────────────────────────
+   filters.js — Filtros reutilizáveis (nº chamado, prioridade, período)
+   Usado por: motorista, agente-cd, sac, financeiro, cliente, admin
+   ──────────────────────────────────────────────────────────────────── */
+
+/* Estado dos filtros por lista */
+const filters = {
+  motLista: {}, recFila: {}, recConcl: {},
+  sacFila: {}, sacFin: {}, finFila: {}, finProc: {},
+  cliLista: {},
+};
+
+const _monthNames = [
+  'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
+];
+
+/* Gera o HTML da barra de filtros para um prefixo de lista */
+function filterBarHTML(prefix){
+  const monthOptions = _monthNames
+    .map((m, i) => `<option value="${i+1}">${m}</option>`)
+    .join('');
+  return `
+    <div class="filter-bar" data-filterbar="${prefix}">
+      <div class="ffield">
+        <label>Nº do chamado</label>
+        <input type="text" placeholder="ex.: 12345"
+          oninput="setFilterField('${prefix}','busca',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Prioridade</label>
+        <select onchange="setFilterField('${prefix}','prioridade',this.value)">
+          <option value="">Todas</option>
+          <option value="Alta">Alta</option>
+          <option value="Média">Média</option>
+          <option value="Baixa">Baixa</option>
+        </select>
+      </div>
+      <div class="ffield">
+        <label>De</label>
+        <input type="date" oninput="setFilterField('${prefix}','de',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Até</label>
+        <input type="date" oninput="setFilterField('${prefix}','ate',this.value)">
+      </div>
+      <div class="ffield">
+        <label>Mês</label>
+        <select onchange="setFilterField('${prefix}','mes',this.value)">
+          <option value="">Todos</option>${monthOptions}
+        </select>
+      </div>
+      <div class="ffield">
+        <label>Ano</label>
+        <input type="number" placeholder="${new Date().getFullYear()}"
+          oninput="setFilterField('${prefix}','ano',this.value)">
+      </div>
+      <button type="button" class="btn-ghost" onclick="clearFilters('${prefix}')">
+        Limpar filtros
+      </button>
+    </div>
+  `;
+}
+
+/* Inicializa as barras de filtro nos containers fb-{prefix} */
+function initFilterBars(){
+  Object.keys(filters).forEach(prefix => {
+    const el = document.getElementById('fb-' + prefix);
+    if(el) el.innerHTML = filterBarHTML(prefix);
+  });
+}
+
+/* Atualiza um campo de filtro e re-renderiza a lista */
+function setFilterField(prefix, key, val){
+  filters[prefix][key] = val;
+  _refreshFilteredList(prefix);
+}
+
+/* Limpa todos os filtros de um prefixo */
+function clearFilters(prefix){
+  filters[prefix] = {};
+  const bar = document.querySelector(`[data-filterbar="${prefix}"]`);
+  if(bar){
+    bar.querySelectorAll('input').forEach(i => i.value = '');
+    bar.querySelectorAll('select').forEach(s => s.value = '');
+  }
+  _refreshFilteredList(prefix);
+}
+
+/* Verifica se um chamado passa pelos filtros de um prefixo */
+function matchesFilters(c, f){
+  if(!f) return true;
+  if(f.busca && String(c.id).indexOf(f.busca.trim()) === -1) return false;
+  if(f.prioridade && c.prioridade !== f.prioridade) return false;
+  const dt = new Date(c.criadoEm);
+  if(f.de  && dt < new Date(f.de  + 'T00:00:00')) return false;
+  if(f.ate && dt > new Date(f.ate + 'T23:59:59')) return false;
+  if(f.mes && (dt.getMonth() + 1) !== Number(f.mes)) return false;
+  if(f.ano && dt.getFullYear() !== Number(f.ano))    return false;
+  return true;
+}
+
+/* Re-renderiza a lista associada ao prefixo */
+function _refreshFilteredList(prefix){
+  const map = {
+    motLista:  typeof renderChamados     === 'function' ? renderChamados     : null,
+    recFila:   typeof renderRecFila      === 'function' ? renderRecFila      : null,
+    recConcl:  typeof renderRecConcluidos=== 'function' ? renderRecConcluidos: null,
+    sacFila:   typeof renderSacFila      === 'function' ? renderSacFila      : null,
+    sacFin:    typeof renderSacFinalizados==='function' ? renderSacFinalizados:null,
+    finFila:   typeof renderFinFila      === 'function' ? renderFinFila      : null,
+    finProc:   typeof renderFinProcessamento==='function'?renderFinProcessamento:null,
+    cliLista:  typeof renderCliLista     === 'function' ? renderCliLista     : null,
+  };
+  if(map[prefix]) map[prefix]();
+}
+
+
+/* =====================================================================
+     PAINEL DO SAC (etapas 5 e 6)
+     ===================================================================== */
+  const motivosSac = ['Recusa do cliente','Produto defeituoso','Produto diferente do pedido','Embalagem danificada','Cliente não localizável','Outro'];
+
+  function renderSacFila(){
+    const items = chamados.filter(c => c.status === 'fila_sac' && matchesFilters(c, filters.sacFila));
+    const valorTotal = items.reduce((s,c)=>s+Number(c.valor),0);
+    document.getElementById('sac-resumo').innerHTML = `
+      <div class="section-label">📊 Resumo da fila</div>
+      <div class="chamado-meta" style="grid-template-columns:repeat(3,1fr)">
+        <div class="meta-item"><div class="k">Novos</div><div class="v">${items.length} chamados</div></div>
+        <div class="meta-item"><div class="k">Valor total em fila</div><div class="v">R$ ${valorTotal.toFixed(2)}</div></div>
+        <div class="meta-item"><div class="k">Tempo médio de tratativa</div><div class="v">~2h 30min</div></div>
+      </div>
+    `;
+
+    const list = document.getElementById('sac-fila-list');
+    if(items.length === 0){
+      list.innerHTML = `<div class="empty-state"><div class="ic">📭</div>Nenhum chamado na fila do SAC no momento.</div>`;
+      return;
+    }
+    list.innerHTML = items.map(c => {
+      const entradaFila = (c.timeline && c.timeline.comprovacao) || c.criadoEm;
+      const minutos = Math.max(1, Math.round((Date.now() - new Date(entradaFila).getTime())/60000));
+      return `
+        <div class="chamado-card">
+          <div class="chamado-head">
+            <div class="chamado-id">🟡 Chamado #${c.id}</div>
+            <div class="status-badge" style="border-color:var(--sac);color:var(--sac)"><span class="d" style="background:var(--sac)"></span>Na fila</div>
+          </div>
+          <div class="chamado-meta" style="grid-template-columns:repeat(3,1fr)">
+            <div class="meta-item"><div class="k">🚚 Motorista</div><div class="v">${c.motoristaNome||'—'}</div></div>
+            <div class="meta-item"><div class="k">👤 Cliente</div><div class="v">${c.cliente.nome}</div></div>
+            <div class="meta-item"><div class="k">⏱️ Tempo na fila</div><div class="v">${minutos} min</div></div>
+          </div>
+          <div class="detail-row"><span class="k">Carga:</span>${c.descricao} · ${c.peso} kg · R$ ${Number(c.valor).toFixed(2)}</div>
+          <div class="detail-row"><span class="k">Motivo alegado:</span>⚠️ ${c.motivo}</div>
+          <div class="detail-row"><span class="k">Documentação:</span>✓ Fotos · ✓ Canhoto · ✓ Comprovante de recebimento</div>
+          <div class="chamado-actions"><button onclick="openDocsPreview(${c.id})">👁 Ver documentos</button><button class="primary" onclick="atenderSac(${c.id})">Atender</button></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function atenderSac(id){
+    const c = chamados.find(x=>x.id===id);
+    c.status = 'tratativa_sac';
+    c.etapa = 6;
+    c.agenteSac = document.getElementById('sac-username').textContent;
+    if(!c.timeline) c.timeline = {};
+    c.timeline.tratativaInicio = new Date();
+    showToast(`Chamado #${id} atribuído a você.`);
+    renderSacFila();
+    openSacTratativa(id);
+  }
+
+  function openSacTratativa(id){
+    const c = chamados.find(x=>x.id===id);
+    if(!c.sacChecklist) c.sacChecklist = { doc:false, valor:false, risco:false, motivo:false, calculo:false, contato:false };
+    if(c.motivoValidado === undefined) c.motivoValidado = null;
+    if(c.taxaRestituicao === undefined) c.taxaRestituicao = 50;
+    renderSacTratativaForm(c);
+    showView('screen-sac','view-sac-tratativa');
+  }
+
+  function renderSacTratativaForm(c){
+    const valorOriginal = Number(c.valor);
+    const icms = valorOriginal*0.2;
+    const valorLiquido = valorOriginal-icms;
+    const taxa = Number(c.taxaRestituicao);
+    const valorFinal = (valorOriginal-taxa).toFixed(2);
+    const chk = c.sacChecklist;
+    const chkItems = [
+      ['doc','Verificar documentação'],['valor','Confirmar valor da carga'],['risco','Análise de risco do cliente'],
+      ['motivo','Definir motivo correto'],['calculo','Calcular valor de reembolso'],['contato','Contato com cliente (se necessário)'],
+    ];
+    const podeEnviar = c.motivoValidado && Object.entries(chk).filter(([k])=>k!=='contato').every(([,v])=>v);
+
+    document.getElementById('sac-tratativa-content').innerHTML = `
+      <div class="page-title">Análise e tratativa de devolução</div>
+      <div class="page-sub">Chamado #${c.id} · atribuído a ${c.agenteSac}</div>
+
+      <div class="card">
+        <div class="section-label">👤 Informações do cliente</div>
+        <div class="detail-grid">
+          <div class="detail-row"><span class="k">Nome:</span>${c.cliente.nome}</div>
+          <div class="detail-row"><span class="k">CPF:</span>${c.cliente.cpf}</div>
+          <div class="detail-row"><span class="k">Email:</span>${c.cliente.email}</div>
+          <div class="detail-row"><span class="k">Telefone:</span>${c.cliente.telefone}</div>
+          <div class="detail-row"><span class="k">Histórico de devoluções:</span>${c.cliente.historico}</div>
+          <div class="detail-row"><span class="k">Risco:</span> <span class="risk-pill" style="border-color:${riskColor(c.cliente.risco)};color:${riskColor(c.cliente.risco)}"><span class="d" style="width:6px;height:6px;border-radius:50%;background:${riskColor(c.cliente.risco)}"></span>${c.cliente.risco}</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">📦 Detalhes da carga</div>
+        <div class="detail-grid">
+          <div class="detail-row"><span class="k">ID:</span>${c.idCarga}</div>
+          <div class="detail-row"><span class="k">Descrição:</span>${c.descricao}</div>
+          <div class="detail-row"><span class="k">Valor:</span>R$ ${valorOriginal.toFixed(2)}</div>
+          <div class="detail-row"><span class="k">ICMS/impostos (est.):</span>R$ ${icms.toFixed(2)}</div>
+        </div>
+        <div class="detail-row"><span class="k">Valor líquido:</span>R$ ${valorLiquido.toFixed(2)}</div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">🔍 Análise da devolução</div>
+        <div class="detail-row"><span class="k">Motivo inicial (motorista):</span>"${c.motivo}"</div>
+        <div class="section-label" style="margin-top:14px">Validar motivo</div>
+        <div class="motivo-group">
+          ${motivosSac.map(m => `<div class="motivo-pill ${c.motivoValidado===m?'selected':''}" onclick="setSacMotivo(${c.id},'${m}')"><span class="r"></span>${m}</div>`).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">💰 Análise financeira</div>
+        <div class="field" style="max-width:220px">
+          <label>Taxa de restituição (R$)</label>
+          <input type="number" value="${taxa}" oninput="setSacTaxa(${c.id}, this.value)">
+        </div>
+        <div class="detail-row"><span class="k">Valor original:</span>R$ ${valorOriginal.toFixed(2)}</div>
+        <div class="detail-row"><span class="k">Valor final a reembolsar:</span> <strong>R$ ${valorFinal}</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">📋 Checklist SAC</div>
+        <div class="checklist">
+          ${chkItems.map(([k,l]) => `<div class="item ${chk[k]?'ok':''}" style="cursor:pointer" onclick="toggleSacCheck(${c.id},'${k}')"><span class="c">✓</span>${l}</div>`).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">💬 Anotações internas</div>
+        <div class="field"><textarea placeholder="Observações da análise" oninput="setSacObs(${c.id}, this.value)">${c.anotacoesSac||''}</textarea></div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">📎 Anexos</div>
+        <div class="thumb-row">${Object.values(c.fotos||{}).filter(Boolean).map(src => `<div class="t"><img src="${src}"></div>`).join('') || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos anexadas (dado de demonstração)</span>'}</div>
+      </div>
+
+      <div class="card">
+        <div class="section-label">⚠️ Motivo de rejeição (se aplicável)</div>
+        <div class="field"><textarea id="sac-rejeicao-motivo-${c.id}" placeholder="Preencha somente se for rejeitar"></textarea></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="rejeitarSac(${c.id})">Rejeitar</button>
+        <button class="btn btn-primary" ${podeEnviar?'':'disabled'} onclick="enviarParaFinanceiro(${c.id})">Enviar para financeiro</button>
+      </div>
+    `;
+  }
+
+  function setSacMotivo(id, motivo){ const c=chamados.find(x=>x.id===id); c.motivoValidado = motivo; renderSacTratativaForm(c); }
+  function setSacTaxa(id, val){ const c=chamados.find(x=>x.id===id); c.taxaRestituicao = val; }
+  function toggleSacCheck(id,key){ const c=chamados.find(x=>x.id===id); c.sacChecklist[key] = !c.sacChecklist[key]; renderSacTratativaForm(c); }
+  function setSacObs(id, val){ const c=chamados.find(x=>x.id===id); c.anotacoesSac = val; }
+
+  function rejeitarSac(id){
+    const c = chamados.find(x=>x.id===id);
+    const motivoEl = document.getElementById(`sac-rejeicao-motivo-${id}`);
+    const motivo = motivoEl ? motivoEl.value.trim() : '';
+    if(!motivo){ showToast('Informe o motivo da rejeição antes de continuar.'); return; }
+    c.status = 'rejeitado_sac';
+    c.motivoRejeicaoSac = motivo;
+    if(!c.timeline) c.timeline = {};
+    c.timeline.rejeitadoSac = new Date();
+    showToast(`Chamado #${id} rejeitado. Cliente será notificado.`);
+    navClick(document.querySelector("#screen-sac [data-view='view-sac-fila']"), 'view-sac-fila');
+  }
+
+  function enviarParaFinanceiro(id){
+    const c = chamados.find(x=>x.id===id);
+    const valorOriginal = Number(c.valor);
+    const taxa = Number(c.taxaRestituicao);
+    c.analiseFinanceira = { valorOriginal: valorOriginal.toFixed(2), taxaRestituicao: taxa.toFixed(2), valorFinal: (valorOriginal-taxa).toFixed(2) };
+    c.status = 'fila_financeiro';
+    c.etapa = 7;
+    if(!c.timeline) c.timeline = {};
+    c.timeline.enviadoFinanceiro = new Date();
+    showToast('Encaminhado para o financeiro!');
+    navClick(document.querySelector("#screen-sac [data-view='view-sac-fila']"), 'view-sac-fila');
+  }
+
+  function renderSacFinalizados(){
+    const list = document.getElementById('sac-finalizados-list');
+    const items = chamados.filter(c => ((c.timeline && c.timeline.enviadoFinanceiro) || c.status === 'rejeitado_sac') && matchesFilters(c, filters.sacFin));
+    if(items.length === 0){
+      list.innerHTML = `<div class="empty-state"><div class="ic">📭</div>Nenhum chamado finalizado ainda.</div>`;
+      return;
+    }
+    list.innerHTML = items.map(c => {
+      const si = statusInfo(c.status);
+      return `
+        <div class="chamado-card">
+          <div class="chamado-head">
+            <div class="chamado-id">📦 Chamado #${c.id}</div>
+            <div class="status-badge" style="border-color:${si.color};color:${si.color}"><span class="d" style="background:${si.color}"></span>${si.label}</div>
+          </div>
+          <div class="detail-row"><span class="k">Cliente:</span>${c.cliente.nome} · R$ ${Number(c.valor).toFixed(2)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+/* =====================================================================
+     ÁREA DO CLIENTE
+     ===================================================================== */
+  function renderCliLista(){
+    const list = document.getElementById('cli-lista-list');
+    const filtered = chamados.filter(c => matchesFilters(c, filters.cliLista));
+    if(filtered.length===0){
+      list.innerHTML = `<div class="empty-state"><div class="ic">📭</div>Nenhuma devolução encontrada.</div>`;
+      return;
+    }
+    list.innerHTML = filtered.map(c => {
+      const si = statusInfo(c.status) || { label:'Em andamento', color:'var(--motorista)' };
+      return `
+        <div class="chamado-card">
+          <div class="chamado-head">
+            <div class="chamado-id">📦 Chamado #${c.id}</div>
+            <div class="status-badge" style="border-color:${si.color};color:${si.color}"><span class="d" style="background:${si.color}"></span>${si.label}</div>
+          </div>
+          <div class="detail-row"><span class="k">Item:</span>${c.descricao} · R$ ${Number(c.valor).toFixed(2)}</div>
+          <div class="detail-row"><span class="k">Aberto em:</span>${fmtDate(c.criadoEm)} às ${fmtTime(c.criadoEm)}</div>
+          <div class="chamado-actions"><button class="primary" onclick="abrirCliDetalhe(${c.id})">Ver status</button></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function abrirCliDetalhe(id){
+    const c = chamados.find(x=>x.id===id);
+    const rejected = c.status && c.status.startsWith('rejeitado');
+    const si = statusInfo(c.status) || { label:'Em andamento', color:'var(--motorista)' };
+
+    const steps = [
+      { key:'abertura', label:'Abertura do chamado' },
+      { key:'chegadaCD', label:'Entrega no centro de distribuição' },
+      { key:'verificacaoAprovada', label:'Verificação aprovada' },
+      { key:'comprovacao', label:'Comprovação de recebimento' },
+      { key:'enviadoFinanceiro', label:'Análise do SAC concluída' },
+      { key:'aprovacaoFinanceira', label:'Aprovação financeira' },
+      { key:'reembolsoConcluido', label:'Reembolso concluído' },
+      { key:'encerramento', label:'Encerramento (em breve)' },
+    ];
+
+    let currentFound = false;
+    const stepsHtml = steps.map(s => {
+      const ts = c.timeline ? c.timeline[s.key] : null;
+      const done = !!ts;
+      let cls = done ? 'done' : '';
+      if(!done && !currentFound && !rejected){ cls = 'current'; currentFound = true; }
+      return `
+        <div class="tl-step ${cls}">
+          <div class="c">${done?'✓':''}</div>
+          <div class="info">
+            <div class="label">${s.label}</div>
+            ${ts ? `<div class="time">${fmtDate(new Date(ts))} ${fmtTime(new Date(ts))}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('cli-detalhe-content').innerHTML = `
+      <div class="page-title">Chamado #${c.id}</div>
+      <div class="status-badge" style="border-color:${si.color};color:${si.color}; margin-bottom:20px;"><span class="d" style="background:${si.color}"></span>${si.label}</div>
+
+      ${rejected ? `
+      <div class="card" style="border-color:var(--motorista)">
+        <div class="section-label" style="color:var(--motorista)">⚠️ Devolução rejeitada</div>
+        <div class="detail-row">${c.motivoRejeicaoSac || c.motivoRejeicaoFinanceiro || 'Motivo não informado.'}</div>
+      </div>` : ''}
+
+      <div class="card">
+        <div class="section-label">📈 Linha do tempo</div>
+        <div class="tl">${stepsHtml}</div>
+      </div>
+
+      ${c.reembolso ? `
+      <div class="card">
+        <div class="section-label">💰 Reembolso</div>
+        <div class="detail-row"><span class="k">Valor:</span>R$ ${c.reembolso.valorFinal}</div>
+        <div class="detail-row"><span class="k">Enviado para:</span>${c.reembolso.metodo} (${c.reembolso.chavePix})</div>
+        <div class="detail-row"><span class="k">Status:</span>${c.status==='reembolso_concluido' ? 'Concluído' : 'Processando'}</div>
+        ${c.status!=='reembolso_concluido' ? `
+        <div class="progress-wrap" style="margin-top:10px">
+          <div class="progress-track"><div class="progress-fill" style="width:${c.reembolso.progresso}%"></div></div>
+          <div class="progress-label"><span>${Math.round(c.reembolso.progresso)}%</span><span>Prazo: 2–3h úteis</span></div>
+        </div>` : ''}
+      </div>` : ''}
+
+      <div class="actions" style="justify-content:flex-start">
+        <button class="btn btn-secondary" onclick="abrirChatCliente(${c.id})">💬 Falar com o SAC</button>
+      </div>
+    `;
+    showView('screen-cliente','view-cli-detalhe');
+  }
+
+  /* =====================================================================
+     DADOS DE EXEMPLO (para já haver chamados em cada painel)
+     ===================================================================== */
+  function seedChamados(){
+    const now = Date.now();
+
+    chamados.push({
+      id: nextId++, clienteNome:'Pedro Almeida', motoristaNome:'Marcos Rocha', placaVeiculo:'ABC1D23',
+      localizacao:'Campinas, SP', idCarga:'554120', descricao:'Kit ferramentas', peso:'8', valor:'420.00',
+      motivo:'Produto com defeito', obs:'', fotos:{carga:null,canhoto:null,doc:null}, docs:{'canhoto-arq':'canhoto.pdf','ect-arq':'ect.pdf'},
+      status:'aguardando_verificacao', etapa:3,
+      criadoEm:new Date(now-3*3600*1000), saidaEm:new Date(now-3*3600*1000), chegadaEstimada:new Date(now-1.5*3600*1000),
+      distanciaKm:'52', cliente: clientesMock[1], prioridade:'Média',
+      timeline:{ abertura:new Date(now-3*3600*1000), chegadaCD:new Date(now-1.5*3600*1000) },
+      chegadaReal: new Date(now-1.5*3600*1000),
+    });
+
+    chamados.push({
+      id: nextId++, motoristaNome: clientesMock[0].nome,
+      localizacao:'Guarulhos, SP', idCarga:'778932', descricao:'Fone de ouvido Bluetooth', peso:'0.4', valor:'1200.00',
+      motivo:'Produto diferente do pedido', obs:'Recebi o produto errado.', fotos:{carga:null,canhoto:null,doc:null}, docs:{'canhoto-arq':'canhoto.pdf','ect-arq':'ect.pdf'},
+      status:'fila_sac', etapa:5,
+      criadoEm:new Date(now-5*3600*1000), saidaEm:new Date(now-5*3600*1000), chegadaEstimada:new Date(now-3.5*3600*1000),
+      distanciaKm:'38', cliente: clientesMock[0], prioridade:'Alta',
+      timeline:{ abertura:new Date(now-5*3600*1000), chegadaCD:new Date(now-3.5*3600*1000), verificacaoAprovada:new Date(now-3.2*3600*1000), comprovacao:new Date(now-3*3600*1000) },
+    });
+
+    chamados.push({
+      id: nextId++, clienteNome:'Ana Ferreira', motoristaNome:'Ricardo Souza', placaVeiculo:'DEF3G45',
+      localizacao:'São Bernardo do Campo, SP', idCarga:'112233', descricao:'Liquidificador', peso:'2.1', valor:'320.00',
+      motivo:'Embalagem danificada', obs:'', fotos:{carga:null,canhoto:null,doc:null}, docs:{'canhoto-arq':'canhoto.pdf','ect-arq':'ect.pdf'},
+      status:'fila_financeiro', etapa:7,
+      criadoEm:new Date(now-8*3600*1000), saidaEm:new Date(now-8*3600*1000), chegadaEstimada:new Date(now-6.5*3600*1000),
+      distanciaKm:'29', cliente: clientesMock[2], prioridade:'Baixa',
+      timeline:{ abertura:new Date(now-8*3600*1000), chegadaCD:new Date(now-6.5*3600*1000), verificacaoAprovada:new Date(now-6.2*3600*1000), comprovacao:new Date(now-6*3600*1000), enviadoFinanceiro:new Date(now-5*3600*1000) },
+      motivoValidado:'Embalagem danificada', taxaRestituicao:50,
+      anotacoesSac:'Cliente de baixo risco, motivo confirmado por foto. Aprovação recomendada.',
+      analiseFinanceira:{ valorOriginal:'320.00', taxaRestituicao:'50.00', valorFinal:'270.00' },
+      agenteSac:'Paula Mendes',
+    });
+
+    chamados.push({
+      id: nextId++, motoristaNome: clientesMock[0].nome,
+      localizacao:'Santo André, SP', idCarga:'998877', descricao:'Cafeteira elétrica', peso:'3.2', valor:'450.00',
+      motivo:'Não quero mais', obs:'', fotos:{carga:null,canhoto:null,doc:null}, docs:{'canhoto-arq':'canhoto.pdf','ect-arq':'ect.pdf'},
+      status:'reembolso_concluido', etapa:9,
+      criadoEm:new Date(now-24*3600*1000), saidaEm:new Date(now-24*3600*1000), chegadaEstimada:new Date(now-22.5*3600*1000),
+      distanciaKm:'41', cliente: clientesMock[0], prioridade:'Baixa',
+      timeline:{
+        abertura:new Date(now-24*3600*1000), chegadaCD:new Date(now-22.5*3600*1000), verificacaoAprovada:new Date(now-22.2*3600*1000),
+        comprovacao:new Date(now-22*3600*1000), enviadoFinanceiro:new Date(now-21*3600*1000), aprovacaoFinanceira:new Date(now-20.5*3600*1000),
+        reembolsoConcluido:new Date(now-20*3600*1000),
+      },
+      motivoValidado:'Não quero mais', taxaRestituicao:50,
+      analiseFinanceira:{ valorOriginal:'450.00', taxaRestituicao:'50.00', valorFinal:'400.00' },
+      reembolso:{ metodo:'PIX', chavePix: clientesMock[0].email, taxaBancaria:2.50, valorFinal:'397.50', progresso:100, log:['Reembolso confirmado pelo banco'] },
+      agenteSac:'Paula Mendes', analistaFinanceiro:'Roberto Santos', justificativaFinanceira:'Cliente confiável, documentação completa.',
+    });
+  }
+  seedChamados();
+
+  /* =====================================================================
+     PRIORIDADE (derivada do valor da devolução)
+     ===================================================================== */
+  function calcPrioridade(valor){
+    const v = Number(valor);
+    return v >= 1000 ? 'Alta' : v >= 300 ? 'Média' : 'Baixa';
+  }
+  chamados.forEach(c => { if(!c.prioridade) c.prioridade = calcPrioridade(c.valor); });
+
+  /* =====================================================================
+     BARRA DE FILTROS (nº do chamado, prioridade, período, mês, ano)
+     ===================================================================== */
+  const filters = { motLista:{}, recFila:{}, recConcl:{}, sacFila:{}, sacFin:{}, finFila:{}, finProc:{}, cliLista:{} };
+  const monthNamesFB = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+  function filterBarHTML(prefix){
+    const monthOptions = monthNamesFB.map((m,i) => `<option value="${i+1}">${m}</option>`).join('');
+    return `
+      <div class="filter-bar" data-filterbar="${prefix}">
+        <div class="ffield"><label>Nº do chamado</label><input type="text" placeholder="ex.: 12345" oninput="setFilterField('${prefix}','busca',this.value)"></div>
+        <div class="ffield"><label>Prioridade</label>
+          <select onchange="setFilterField('${prefix}','prioridade',this.value)">
+            <option value="">Todas</option><option value="Alta">Alta</option><option value="Média">Média</option><option value="Baixa">Baixa</option>
+          </select>
+        </div>
+        <div class="ffield"><label>De</label><input type="date" oninput="setFilterField('${prefix}','de',this.value)"></div>
+        <div class="ffield"><label>Até</label><input type="date" oninput="setFilterField('${prefix}','ate',this.value)"></div>
+        <div class="ffield"><label>Mês</label><select onchange="setFilterField('${prefix}','mes',this.value)"><option value="">Todos</option>${monthOptions}</select></div>
+        <div class="ffield"><label>Ano</label><input type="number" placeholder="2026" oninput="setFilterField('${prefix}','ano',this.value)"></div>
+        <button type="button" class="btn-ghost" onclick="clearFilters('${prefix}')">Limpar filtros</button>
+      </div>
+    `;
+  }
+
+  function initFilterBars(){
+    Object.keys(filters).forEach(p => {
+      const el = document.getElementById('fb-' + p);
+      if(el) el.innerHTML = filterBarHTML(p);
+    });
+  }
+
+  function refreshFilteredList(prefix){
+    const map = {
+      motLista: renderChamados, recFila: renderRecFila, recConcl: renderRecConcluidos,
+      sacFila: renderSacFila, sacFin: renderSacFinalizados, finFila: renderFinFila,
+      finProc: renderFinProcessamento, cliLista: renderCliLista,
+    };
+    if(map[prefix]) map[prefix]();
+  }
+
+  function setFilterField(prefix, key, val){
+    filters[prefix][key] = val;
+    refreshFilteredList(prefix);
+  }
+
+  function clearFilters(prefix){
+    filters[prefix] = {};
+    document.querySelectorAll(`[data-filterbar="${prefix}"] input`).forEach(i => i.value = '');
+    document.querySelectorAll(`[data-filterbar="${prefix}"] select`).forEach(s => s.value = '');
+    refreshFilteredList(prefix);
+  }
+
+  function matchesFilters(c, f){
+    if(!f) return true;
+    if(f.busca && String(c.id).indexOf(f.busca.trim()) === -1) return false;
+    if(f.prioridade && c.prioridade !== f.prioridade) return false;
+    const dt = new Date(c.criadoEm);
+    if(f.de){ if(dt < new Date(f.de + 'T00:00:00')) return false; }
+    if(f.ate){ if(dt > new Date(f.ate + 'T23:59:59')) return false; }
+    if(f.mes && (dt.getMonth()+1) !== Number(f.mes)) return false;
+    if(f.ano && dt.getFullYear() !== Number(f.ano)) return false;
+    return true;
+  }
+
+  initFilterBars();
+
+  /* =====================================================================
+     PRÉ-VISUALIZAÇÃO DE DOCUMENTOS (SAC e Financeiro, antes de decidir)
+     ===================================================================== */
+  function openDocsPreview(id){
+    const c = chamados.find(x=>x.id===id);
+    document.getElementById('docs-preview-sub').textContent = `Chamado #${c.id} · ${c.descricao}`;
+    document.getElementById('docs-preview-content').innerHTML = `
+      <div class="detail-row"><span class="k">ID da carga:</span>${c.idCarga}</div>
+      <div class="detail-row"><span class="k">Peso:</span>${c.peso} kg</div>
+      <div class="detail-row"><span class="k">Valor declarado:</span>R$ ${Number(c.valor).toFixed(2)}</div>
+      <div class="detail-row"><span class="k">Motivo (motorista):</span>${c.motivo}</div>
+      ${c.obs ? `<div class="detail-row"><span class="k">Observações do motorista:</span>${c.obs}</div>` : ''}
+
+      <div class="section-label" style="margin-top:14px">📷 Fotos da abertura (motorista)</div>
+      <div class="thumb-row">${Object.values(c.fotos||{}).filter(Boolean).map(src=>`<div class="t"><img src="${src}"></div>`).join('') || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (dado de demonstração)</span>'}</div>
+
+      ${c.fotosVerificacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da verificação (Agente CD)</div>
+      <div class="thumb-row">${Object.values(c.fotosVerificacao).filter(Boolean).map(src=>`<div class="t"><img src="${src}"></div>`).join('') || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (dado de demonstração)</span>'}</div>` : ''}
+
+      ${c.comprovacao ? `
+      <div class="section-label" style="margin-top:14px">📷 Fotos da comprovação (CD)</div>
+      <div class="thumb-row">${Object.values(c.comprovacao.fotos||{}).filter(Boolean).map(src=>`<div class="t"><img src="${src}"></div>`).join('') || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (dado de demonstração)</span>'}</div>
+      <div class="detail-row" style="margin-top:8px"><span class="k">Documentos do CD:</span>${Object.values(c.comprovacao.docs||{}).filter(Boolean).join(', ') || '—'}</div>` : ''}
+
+      <div class="section-label" style="margin-top:14px">📎 Documentos anexados pelo motorista</div>
+      <div class="detail-row">${Object.entries(c.docs||{}).map(([k,v])=>v?`${k.replace('-arq','')}: ${v}`:null).filter(Boolean).join(' · ') || '—'}</div>
+    `;
+    document.getElementById('modal-docs-preview').classList.add('show');
+  }
+  function closeDocsPreview(){
+    document.getElementById('modal-docs-preview').classList.remove('show');
+  }
+
+  /* =====================================================================
+     CHAT CLIENTE ↔ SAC
+     ===================================================================== */
+  let currentChatId = null;
+
+  // Mensagem automática de boas-vindas (bot) — retorna objeto de msg
+  function botMsg(text){ return { from:'bot', text, time: new Date() }; }
+
+  const MSG_BOAS_VINDAS_PEDIDO   = 'Bem-vindo ao SAC! 👋 Estamos te atendendo assim que possível. Para agilizar o seu atendimento, nos conte com mais detalhes o que aconteceu ou o que você precisa de ajuda em relação a esta devolução.';
+  const MSG_BOAS_VINDAS_LIVRE    = 'Bem-vindo ao SAC! 👋 Estamos te atendendo assim que possível. Para agilizar o seu atendimento, insira o número do pedido (se houver) e nos conte o motivo do seu contato.';
+
+  // Abre chat vinculado a um pedido específico
+  function abrirChatCliente(id){
+    const c = chamados.find(x=>x.id===id);
+    currentChatId = id;
+    if(!c.chat || c.chat.length === 0){
+      c.chat = [ botMsg(MSG_BOAS_VINDAS_PEDIDO) ];
+    }
+    renderChatPorPedido(c);
+    showView('screen-cliente','view-cli-chat');
+  }
+
+  // Abre chat livre (sem pedido — aba "Falar com o SAC")
+  function renderChatLivre(){
+    const el = document.getElementById('cli-suporte-content');
+    if(!el) return;
+
+    // chat livre é armazenado em window._chatLivre
+    if(!window._chatLivre) window._chatLivre = { id:'livre', chat:[ botMsg(MSG_BOAS_VINDAS_LIVRE) ] };
+    const conv = window._chatLivre;
+
+    el.innerHTML = `
+      <div class="page-title">Falar com o SAC</div>
+      <div class="page-sub">Atendimento direto, sem vínculo com um pedido específico.</div>
+
+      <div class="card">
+        <div class="section-label">📋 Dados opcionais para agilizar</div>
+        <div class="chat-extras">
+          <div class="row">
+            <input type="text" id="livre-pedido" placeholder="Nº do pedido (opcional)" value="${conv.numeroPedido||''}" oninput="window._chatLivre.numeroPedido=this.value">
+            <span class="badge">opcional</span>
+          </div>
+          <textarea rows="2" id="livre-motivo" placeholder="Descreva brevemente o motivo do contato (opcional)" oninput="window._chatLivre.motivo=this.value">${conv.motivo||''}</textarea>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px 18px;">
+        <div class="chat-wrap" id="livre-chat-msgs">
+          ${buildBubbles(conv.chat, 'cliente')}
+        </div>
+        <div class="chat-inputrow">
+          <input type="text" id="livre-chat-input" placeholder="Sua mensagem..." onkeydown="if(event.key==='Enter') sendChatLivre()">
+          <button class="btn btn-primary" onclick="sendChatLivre()">Enviar</button>
+        </div>
+      </div>
+    `;
+    scrollChatBottom('livre-chat-msgs');
+  }
+
+  function sendChatLivre(){
+    const conv = window._chatLivre;
+    const inputEl = document.getElementById('livre-chat-input');
+    const text = inputEl.value.trim();
+    if(!text) return;
+    conv.chat.push({ from:'cliente', text, time:new Date() });
+    inputEl.value = '';
+    renderChatLivre();
+    showToast('Mensagem enviada ao SAC!');
+  }
+
+  // Renderiza o chat vinculado a um pedido
+  function renderChatPorPedido(c){
+    const container = document.getElementById('cli-chat-content');
+    if(!container) return;
+    const si = statusInfo(c.status) || { label:'Em andamento', color:'var(--motorista)' };
+
+    container.innerHTML = `
+      <div class="page-title">SAC · Chamado #${c.id}</div>
+      <div class="page-sub">Devolução vinculada — os dados do pedido já estão disponíveis para o atendente.</div>
+
+      <div class="card" style="margin-bottom:10px; display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+        <div style="font-size:13px;"><span style="color:var(--text-faint)">Item: </span>${c.descricao}</div>
+        <div style="font-size:13px;"><span style="color:var(--text-faint)">Valor: </span>R$ ${Number(c.valor).toFixed(2)}</div>
+        <div class="status-badge" style="border-color:${si.color};color:${si.color}"><span class="d" style="background:${si.color}"></span>${si.label}</div>
+      </div>
+
+      <div class="card" style="padding:16px 18px;">
+        <div class="chat-wrap" id="pedido-chat-msgs">
+          ${buildBubbles(c.chat, 'cliente')}
+        </div>
+        <div class="chat-inputrow">
+          <input type="text" id="pedido-chat-input" placeholder="Sua mensagem..." onkeydown="if(event.key==='Enter') sendChatPorPedido(${c.id})">
+          <button class="btn btn-primary" onclick="sendChatPorPedido(${c.id})">Enviar</button>
+        </div>
+      </div>
+    `;
+    scrollChatBottom('pedido-chat-msgs');
+  }
+
+  function sendChatPorPedido(id){
+    const c = chamados.find(x=>x.id===id);
+    const inputEl = document.getElementById('pedido-chat-input');
+    const text = inputEl.value.trim();
+    if(!text) return;
+    if(!c.chat) c.chat = [];
+    c.chat.push({ from:'cliente', text, time:new Date() });
+    inputEl.value = '';
+    renderChatPorPedido(c);
+    showToast('Mensagem enviada ao SAC!');
+    // atualiza lista do SAC se estiver aberta
+    renderSacChatList();
+  }
+
+  // Utilitário: monta bolhas HTML a partir da lista de mensagens
+  function buildBubbles(msgs, meSide){
+    if(!msgs || msgs.length === 0){
+      return `<div style="color:var(--text-faint);font-size:13px;text-align:center;padding:20px 0;">Nenhuma mensagem ainda.</div>`;
+    }
+    return msgs.map(m => {
+      if(m.from === 'bot') return `
+        <div class="chat-bot-msg">
+          <div class="chat-bot-avatar">🎧</div>
+          <div class="chat-bot-text">${m.text}</div>
+        </div>`;
+      const isMine = m.from === meSide;
+      const label = m.from === 'sac' ? 'SAC' : 'Você';
+      return `
+        <div class="chat-bubble-row ${isMine?'mine':'theirs'}">
+          <div>
+            <div class="chat-bubble">${m.text}</div>
+            <div class="chat-meta">${label} · ${fmtTime(new Date(m.time))}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function scrollChatBottom(containerId){
+    setTimeout(() => {
+      const el = document.getElementById(containerId);
+      if(el) el.scrollTop = el.scrollHeight;
+    }, 50);
+  }
+
+  /* ---- lista de conversas no painel do SAC ---- */
+  function renderSacChatList(){
+    const list = document.getElementById('sac-chat-list');
+    if(!list) return;
+
+    // junta chamados com chat + chat livre
+    const convs = [...chamados.filter(c => c.chat && c.chat.some(m => m.from !== 'bot'))];
+    if(window._chatLivre && window._chatLivre.chat && window._chatLivre.chat.some(m => m.from !== 'bot')){
+      convs.push({ id:'livre', _livre:true, cliente:{ nome:'Cliente sem pedido' }, chat: window._chatLivre.chat });
+    }
+
+    if(convs.length === 0){
+      list.innerHTML = `<div class="empty-state"><div class="ic">💬</div>Nenhuma mensagem recebida ainda.</div>`;
+      return;
+    }
+
+    list.innerHTML = convs.map(c => {
+      const lastMsg = c.chat[c.chat.length-1];
+      const unread = c.chat.some(m => m.from === 'cliente');
+      return `
+        <div class="chamado-card" style="cursor:pointer" onclick="abrirSacChat(${c._livre ? `'livre'` : c.id})">
+          <div class="chamado-head">
+            <div class="chamado-id" style="gap:8px">
+              💬 ${c.cliente.nome}
+              ${c._livre ? '<span style="font-size:11px;font-family:IBM Plex Mono,monospace;color:var(--text-faint);padding:2px 7px;border:1px solid var(--border);border-radius:4px">sem pedido</span>' : `<span style="font-size:11px;color:var(--text-faint)">#${c.id}</span>`}
+              ${unread && lastMsg.from==='cliente' ? '<span style="width:8px;height:8px;background:var(--sac);border-radius:50%;display:inline-block;"></span>' : ''}
+            </div>
+            <span style="font-size:11px;color:var(--text-faint)">${fmtTime(new Date(lastMsg.time))}</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${lastMsg.from==='bot' ? '🤖 ' : lastMsg.from==='cliente' ? 'Cliente: ' : 'Você: '}${lastMsg.text.slice(0,80)}${lastMsg.text.length>80?'…':''}
+          </div>
+          ${c._livre && window._chatLivre.numeroPedido ? `<div style="font-size:12px;color:var(--text-faint);margin-top:4px">Pedido informado: #${window._chatLivre.numeroPedido}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* ---- thread do SAC respondendo ---- */
+  function abrirSacChat(id){
+    if(id === 'livre'){
+      renderSacThreadLivre();
+    } else {
+      renderSacThreadPedido(id);
+    }
+    showView('screen-sac','view-sac-chat-thread');
+  }
+
+  function renderSacThreadPedido(id){
+    const c = chamados.find(x=>x.id===id);
+    if(!c.chat) c.chat = [];
+    const el = document.getElementById('sac-chat-content');
+    if(!el) return;
+    el.innerHTML = `
+      <div class="page-title">Chat com ${c.cliente.nome} · #${c.id}</div>
+      <div class="page-sub">Dados do pedido vinculado disponíveis abaixo.</div>
+
+      <div class="card" style="font-size:13px; display:flex; gap:24px; flex-wrap:wrap; margin-bottom:10px;">
+        <span><span style="color:var(--text-faint)">Item: </span>${c.descricao}</span>
+        <span><span style="color:var(--text-faint)">Valor: </span>R$ ${Number(c.valor).toFixed(2)}</span>
+        <span><span style="color:var(--text-faint)">Motivo: </span>${c.motivo}</span>
+        <span><span style="color:var(--text-faint)">Cliente: </span>${c.cliente.nome} · risco ${c.cliente.risco}</span>
+      </div>
+
+      <div class="card" style="padding:16px 18px;">
+        <div class="chat-wrap" id="sac-thread-msgs">
+          ${buildBubbles(c.chat, 'sac')}
+        </div>
+        <div class="chat-inputrow">
+          <input type="text" id="sac-thread-input" placeholder="Resposta ao cliente..." onkeydown="if(event.key==='Enter') sendSacReply(${id})">
+          <button class="btn btn-primary" onclick="sendSacReply(${id})">Enviar</button>
+        </div>
+      </div>
+    `;
+    scrollChatBottom('sac-thread-msgs');
+  }
+
+  function sendSacReply(id){
+    const c = chamados.find(x=>x.id===id);
+    const inputEl = document.getElementById('sac-thread-input');
+    const text = inputEl.value.trim();
+    if(!text) return;
+    if(!c.chat) c.chat = [];
+    c.chat.push({ from:'sac', text, time:new Date() });
+    inputEl.value = '';
+    renderSacThreadPedido(id);
+    renderSacChatList();
+    showToast('Mensagem enviada ao cliente!');
+  }
+
+  function renderSacThreadLivre(){
+    const conv = window._chatLivre || { chat:[], numeroPedido:'', motivo:'' };
+    const el = document.getElementById('sac-chat-content');
+    if(!el) return;
+    el.innerHTML = `
+      <div class="page-title">Chat com cliente (sem pedido vinculado)</div>
+      ${conv.numeroPedido ? `<div class="page-sub">Pedido informado pelo cliente: <strong>#${conv.numeroPedido}</strong>${conv.motivo ? ' · ' + conv.motivo : ''}</div>` : `<div class="page-sub">Cliente não informou número de pedido.${conv.motivo ? ' Motivo: ' + conv.motivo : ''}</div>`}
+
+      <div class="card" style="padding:16px 18px;">
+        <div class="chat-wrap" id="sac-livre-msgs">
+          ${buildBubbles(conv.chat, 'sac')}
+        </div>
+        <div class="chat-inputrow">
+          <input type="text" id="sac-livre-input" placeholder="Resposta ao cliente..." onkeydown="if(event.key==='Enter') sendSacLivreReply()">
+          <button class="btn btn-primary" onclick="sendSacLivreReply()">Enviar</button>
+        </div>
+      </div>
+    `;
+    scrollChatBottom('sac-livre-msgs');
+  }
+
+  function sendSacLivreReply(){
+    if(!window._chatLivre) window._chatLivre = { chat:[] };
+    const inputEl = document.getElementById('sac-livre-input');
+    const text = inputEl.value.trim();
+    if(!text) return;
+    window._chatLivre.chat.push({ from:'sac', text, time:new Date() });
+    inputEl.value = '';
+    renderSacThreadLivre();
+    renderSacChatList();
+    showToast('Mensagem enviada ao cliente!');
+  }
+
+// Recuperar sessão
+const _sgdUser = sessionStorage.getItem('sgd_user') || '';
+const _sgdRole = sessionStorage.getItem('sgd_role') || '';
+if(!_sgdUser || !_sgdRole){
+  window.location.href = '../index.html';
+}
+
+function logout(){
+  sessionStorage.removeItem('sgd_user');
+  sessionStorage.removeItem('sgd_role');
+  window.location.href = '../index.html';
+}
+
+function navClick(btn, viewId){
+  const screen = btn.closest ? btn.closest('.screen') : document.querySelector('.screen');
+  if(screen){
+    screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    const t = document.getElementById(viewId); if(t) t.classList.add('active');
+    const tabs = btn.closest('nav.tabs');
+    if(tabs) tabs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  if(viewId==='view-cli-suporte') renderChatLivre && renderChatLivre();
+  else if(viewId==='view-sac-chat') renderSacChatList && renderSacChatList();
+  else if(viewId==='view-adm-dashboard') renderAdmDashboard && renderAdmDashboard();
+  else if(viewId==='view-adm-visao'){ renderAdmEtapaCards && renderAdmEtapaCards(chamados); renderAdmLista && renderAdmLista(); }
+  else if(viewId==='view-adm-perfis') renderAdmPerfis && renderAdmPerfis();
+}
+
+function showView(screenId, viewId){
+  const screen = document.getElementById(screenId); if(!screen) return;
+  screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const t = document.getElementById(viewId); if(t) t.classList.add('active');
+}
+
+function refreshScreen(screenId){
+  if(screenId==='screen-recebedor'){ renderRecFila&&renderRecFila(); renderRecConcluidos&&renderRecConcluidos(); }
+  if(screenId==='screen-sac'){ renderSacFila&&renderSacFila(); renderSacFinalizados&&renderSacFinalizados(); renderSacChatList&&renderSacChatList(); }
+  if(screenId==='screen-financeiro'){ renderFinFila&&renderFinFila(); renderFinProcessamento&&renderFinProcessamento(); }
+  if(screenId==='screen-admin'){ renderAdmLista&&renderAdmLista(); renderAdmPerfis&&renderAdmPerfis(); }
+  if(screenId==='screen-motorista'){ motRenderLista&&motRenderLista(); }
+  if(screenId==='screen-cliente'){ renderCliLista&&renderCliLista(); }
+}
+
+// Mostrar o screen correto e inicializar
+document.addEventListener('DOMContentLoaded', () => {
+  const screen = document.querySelector('.screen');
+  if(screen) screen.classList.add('show');
+  document.documentElement.style.setProperty('--accent',
+    {'motorista':'#e85d3d','recebedor':'#2fae95','sac':'#e0a83c',
+     'financeiro':'#4a78e0','admin':'#c9ccd1','cliente':'#6b7280'}[_sgdRole] || '#6b7280');
+  const unameEl = document.getElementById(_sgdRole+'-username') || document.getElementById('app-username') || document.getElementById('mot-username');
+  if(unameEl) unameEl.textContent = _sgdUser;
+  if(typeof seedChamados==='function') seedChamados();
+  if(typeof initFilterBars==='function') initFilterBars();
+  _initPage();
+});
+
+function _initPage(){
+  document.getElementById('sac-username').textContent = _sgdUser;
+  renderSacFila(); renderSacFinalizados(); renderSacChatList();
+}
+
+</script>
+</body>
+</html>
