@@ -6,7 +6,6 @@
 <title>SGD · Acesso ao Sistema</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-
   :root{
     --bg:#12151a;
     --surface:#1b1f26;
@@ -677,7 +676,6 @@
   }
   .ffield input:focus, .ffield select:focus{ outline:none; border-color:var(--accent); }
   .filter-bar .btn-ghost{ padding:0 14px; height:34px; }
-
 </style>
 </head>
 <body>
@@ -753,17 +751,6 @@
 
   </div>
 </div>
-<div class="modal-overlay" id="mot-modal-confirmacao">
-    <div class="modal">
-      <h2>✓ Confirmação de entrega</h2>
-      <div class="sub">Você chegou no centro de distribuição?</div>
-      <div class="row"><span class="k">📍 Local</span><span>Centro de Distribuição</span></div>
-      <div class="row"><span class="k">⏰ Hora</span><span id="mot-modal-hora"></span></div>
-      <div class="actions">
-        <button class="btn btn-secondary" onclick="document.getElementById('mot-modal-confirmacao').classList.remove('show')">Ainda não cheguei</button>
-        <button class="btn btn-primary" onclick="motConfirmarChegada()">Confirmar chegada</button>
-      </div>
-    </div>
 <div class="modal-overlay" id="modal-trocar-senha">
   <div class="modal" style="max-width:420px;">
     <h2>🔐 Primeiro acesso</h2>
@@ -775,282 +762,163 @@
       <button class="btn btn-primary" onclick="salvarNovaSenha()">Salvar e continuar</button>
     </div>
   </div>
-<div class="modal-overlay" id="modal-confirmacao">
-  <div class="modal">
-    <h2>✓ Confirmação de entrega</h2>
-    <div class="sub">Você chegou no centro de distribuição?</div>
-    <div class="row"><span class="k">📍 Local</span><span id="modal-local"></span></div>
-    <div class="row"><span class="k">⏰ Hora de chegada</span><span id="modal-hora"></span></div>
-    <div class="actions">
-      <button class="btn btn-secondary" onclick="closeModal()">Ainda não cheguei</button>
-      <button class="btn btn-primary" onclick="confirmarChegada()">Confirmar chegada</button>
-    </div>
-  </div>
-<div class="modal-overlay" id="modal-docs-preview">
-  <div class="modal" style="max-width:540px">
-    <h2>📎 Documentação do chamado</h2>
-    <div class="sub" id="docs-preview-sub"></div>
-    <div id="docs-preview-content" style="max-height:60vh; overflow-y:auto;"></div>
-    <div class="actions"><button class="btn btn-secondary" onclick="closeDocsPreview()">Fechar</button></div>
-  </div>
 <div class="toast" id="toast"><span class="d"></span><span id="toast-text"></span></div>
 <script>
-/* =====================================================================
-     LOGIN
-     ===================================================================== */
-  const roleColors = {
-    motorista:'#e85d3d', recebedor:'#2fae95', sac:'#e0a83c',
-    financeiro:'#4a78e0', admin:'#c9ccd1', cliente:'#6b7280'
-  };
-  const roleNames = {
-    motorista:'Motorista', recebedor:'Agente CD', sac:'SAC',
-    financeiro:'Financeiro', admin:'Admin', cliente:'Cliente'
-  };
+// ── Dados ──────────────────────────────────────────────────────────────────
+const roleColors = {
+  motorista:'#e85d3d', recebedor:'#2fae95', sac:'#e0a83c',
+  financeiro:'#4a78e0', admin:'#c9ccd1', cliente:'#6b7280'
+};
 
-  const lgRoleEls = document.querySelectorAll('.lg-role');
-  const lgStops = document.querySelectorAll('.lg-stop');
+const usuarios = [
+  { usuario:'patricia.oliveira', nome:'Patricia Oliveira', perfil:'admin',     senha:'adm123',  provisoria:false },
+  { usuario:'joao.silva',        nome:'João Silva',        perfil:'motorista', senha:'ecoa123', provisoria:false },
+  { usuario:'carlos.alberto',    nome:'Carlos Alberto',    perfil:'recebedor', senha:'ecoa123', provisoria:false },
+  { usuario:'paula.mendes',      nome:'Paula Mendes',      perfil:'sac',       senha:'ecoa123', provisoria:false },
+  { usuario:'roberto.santos',    nome:'Roberto Santos',    perfil:'financeiro',senha:'ecoa123', provisoria:false },
+  { usuario:'maria.santos',      nome:'Maria Santos',      perfil:'cliente',   senha:'ecoa123', provisoria:false },
+  { usuario:'pedro.almeida',     nome:'Pedro Almeida',     perfil:'cliente',   senha:'ecoa123', provisoria:false },
+  { usuario:'ana.ferreira',      nome:'Ana Ferreira',      perfil:'cliente',   senha:'ecoa123', provisoria:false },
+];
 
-  function setLgRole(role){
-    lgRoleEls.forEach(el => el.classList.toggle('selected', el.dataset.role === role));
-    document.documentElement.style.setProperty('--accent', roleColors[role]);
-    lgStops.forEach(s => s.classList.toggle('active', s.dataset.role === role));
-  }
-  lgRoleEls.forEach(el => el.addEventListener('click', () => setLgRole(el.dataset.role)));
+let _pendingUser = null, _pendingRole = null;
 
-  const lgBarcode = document.getElementById('lg-barcode');
-  for(let i=0;i<28;i++){
-    const bar = document.createElement('i');
-    bar.style.width = (Math.random() > 0.7 ? 3 : 1.5) + 'px';
-    bar.style.opacity = (0.25 + Math.random()*0.5).toFixed(2);
-    lgBarcode.appendChild(bar);
-  }
+const pages = {
+  motorista:  'pages/motorista.html',
+  recebedor:  'pages/agente-cd.html',
+  sac:        'pages/sac.html',
+  financeiro: 'pages/financeiro.html',
+  cliente:    'pages/cliente.html',
+  admin:      'pages/admin.html',
+};
 
-  const lgPassInput = document.getElementById('lg-pass');
-  document.getElementById('lg-pw-toggle').addEventListener('click', () => {
-    const isPw = lgPassInput.type === 'password';
-    lgPassInput.type = isPw ? 'text' : 'password';
-    document.getElementById('lg-pw-toggle').textContent = isPw ? 'ocultar' : 'mostrar';
-  });
-
-  function updateLgClock(){
-    const now = new Date();
-    const pad = n => String(n).padStart(2,'0');
-    document.getElementById('lg-clock-date').textContent = `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
-    document.getElementById('lg-clock-time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  }
-  updateLgClock();
-  setInterval(updateLgClock, 1000*15);
-
-  const loginForm = document.getElementById('login-form');
-  const lgStatusLine = document.getElementById('lg-status-line');
-  const lgStatusText = document.getElementById('lg-status-text');
-  const lgSubmitBtn = document.getElementById('lg-submit-btn');
-
-  loginForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const user = document.getElementById('lg-user').value.trim();
-    const pass = lgPassInput.value;
-    const selectedRole = document.querySelector('.lg-role.selected').dataset.role;
-
-    if(!user || !pass){
-      lgStatusLine.classList.add('show');
-      lgStatusText.textContent = 'Preencha usuário e senha para continuar.';
-      return;
-    }
-
-    lgSubmitBtn.textContent = 'Verificando...';
-    lgSubmitBtn.disabled = true;
-
-    const implementedRoles = ['motorista','recebedor','sac','financeiro','cliente','admin'];
-
-    setTimeout(() => {
-      if(implementedRoles.includes(selectedRole)){
-        lgStatusLine.classList.add('show');
-        lgStatusText.textContent = `Login validado. Redirecionando para o painel de ${roleNames[selectedRole]}...`;
-        setTimeout(() => enterApp(user, selectedRole), 500);
-        return;
-      }
-      lgStatusLine.classList.add('show');
-      lgStatusText.textContent = `Painel de ${roleNames[selectedRole]} ainda não implementado — em breve.`;
-      lgSubmitBtn.textContent = 'Entrar';
-      lgSubmitBtn.disabled = false;
-    }, 700);
-  });
-
-  function enterApp(username, role){
-    document.getElementById('login-screen').style.display = 'none';
-
-/* ────────────────────────────────────────────────────────────────────
-   utils.js — Utilitários compartilhados
-   fmtDate, fmtTime, showToast, statusInfo, calcPrioridade,
-   riskColor, openDocsPreview, closeDocsPreview, fixCaptureAttrs
-   ──────────────────────────────────────────────────────────────────── */
-
-/* ─── Formatação de datas ─── */
-function fmtTime(d){
-  return d instanceof Date && !isNaN(d)
-    ? d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })
-    : '—';
+// ── Funções de UI ──────────────────────────────────────────────────────────
+function setLgRole(role) {
+  document.querySelectorAll('.lg-role').forEach(el =>
+    el.classList.toggle('selected', el.dataset.role === role)
+  );
+  document.documentElement.style.setProperty('--accent', roleColors[role] || '#6b7280');
+  document.querySelectorAll('.lg-stop').forEach(s =>
+    s.classList.toggle('active', s.dataset.role === role)
+  );
 }
 
-function fmtDate(d){
-  return d instanceof Date && !isNaN(d)
-    ? d.toLocaleDateString('pt-BR')
-    : '—';
+function updateLgClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const dateEl = document.getElementById('lg-clock-date');
+  const timeEl = document.getElementById('lg-clock-time');
+  if(dateEl) dateEl.textContent = pad(now.getDate())+'/'+pad(now.getMonth()+1)+'/'+now.getFullYear();
+  if(timeEl) timeEl.textContent = pad(now.getHours())+':'+pad(now.getMinutes());
 }
-
-/* ─── Toast de notificação ─── */
-let _toastTimer = null;
-function showToast(msg){
-  const toast = document.getElementById('toast');
-  if(!toast) return;
-  document.getElementById('toast-text').textContent = msg;
-  toast.classList.add('show');
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => toast.classList.remove('show'), 3800);
-}
-
-/* ─── Status de cada etapa do fluxo ─── */
-function statusInfo(status){
-  const map = {
-    em_transporte:            { label:'Em andamento',                    color:'var(--motorista)' },
-    aguardando_verificacao:   { label:'Aguardando verificação no CD',   color:'var(--recebedor)' },
-    comprovacao_pendente:     { label:'Comprovação pendente',           color:'var(--recebedor)' },
-    fila_sac:                 { label:'Na fila do SAC',                 color:'var(--sac)' },
-    tratativa_sac:            { label:'Em tratativa (SAC)',             color:'var(--sac)' },
-    fila_financeiro:          { label:'Em fila financeira',             color:'var(--financeiro)' },
-    reembolso_processando:    { label:'Reembolso em processamento',     color:'var(--financeiro)' },
-    reembolso_concluido:      { label:'Reembolso concluído',            color:'var(--ok)' },
-    rejeitado_recebedor:      { label:'Rejeitado na verificação',       color:'var(--motorista)' },
-    rejeitado_sac:            { label:'Rejeitado pelo SAC',             color:'var(--motorista)' },
-    rejeitado_financeiro:     { label:'Rejeitado no financeiro',        color:'var(--motorista)' },
-  };
-  return map[status] || null;
-}
-
-/* ─── Prioridade baseada no valor ─── */
-function calcPrioridade(valor){
-  const v = Number(valor);
-  return v >= 1000 ? 'Alta' : v >= 300 ? 'Média' : 'Baixa';
-}
-
-/* ─── Cor de risco do cliente ─── */
-function riskColor(r){
-  return r === 'Baixo' ? 'var(--ok)' : r === 'Médio' ? 'var(--warn)' : 'var(--motorista)';
-}
-
-/* ─── Câmera traseira: garante capture=environment após innerHTML ─── */
-function fixCaptureAttrs(){
-  document.querySelectorAll('input[type="file"][accept*="image"]').forEach(el => {
-    el.setAttribute('capture', 'environment');
-  });
-}
-
-/* ─── Pré-visualização de documentos (modal global) ─── */
-function openDocsPreview(id){
-  const c = chamados.find(x => x.id === id);
-  if(!c) return;
-  document.getElementById('docs-preview-sub').textContent = `Chamado #${c.id} · ${c.descricao}`;
-  document.getElementById('docs-preview-content').innerHTML = `
-    <div class="detail-row"><span class="k">ID da carga:</span>${c.idCarga}</div>
-    <div class="detail-row"><span class="k">Descrição:</span>${c.descricao}</div>
-    <div class="detail-row"><span class="k">Valor declarado:</span>R$ ${Number(c.valor||0).toFixed(2)}</div>
-    <div class="detail-row"><span class="k">Motivo (cliente):</span>${c.motivo}</div>
-    ${c.obs ? `<div class="detail-row"><span class="k">Observações:</span>${c.obs}</div>` : ''}
-
-    <div class="section-label" style="margin-top:14px">📷 Fotos da abertura (cliente)</div>
-    <div class="thumb-row">
-      ${Object.values(c.fotos||{}).filter(Boolean)
-        .map(src => `<div class="t"><img src="${src}"></div>`).join('')
-        || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
-    </div>
-
-    ${c.fotosVerificacao ? `
-      <div class="section-label" style="margin-top:14px">📷 Fotos da verificação (Agente CD)</div>
-      <div class="thumb-row">
-        ${Object.values(c.fotosVerificacao).filter(Boolean)
-          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
-          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
-      </div>` : ''}
-
-    ${c.comprovacao ? `
-      <div class="section-label" style="margin-top:14px">📷 Fotos da comprovação (CD)</div>
-      <div class="thumb-row">
-        ${Object.values(c.comprovacao.fotos||{}).filter(Boolean)
-          .map(src => `<div class="t"><img src="${src}"></div>`).join('')
-          || '<span style="font-size:12px;color:var(--text-faint)">Sem fotos (seed)</span>'}
-      </div>
-      <div class="detail-row" style="margin-top:8px">
-        <span class="k">Documentos do CD:</span>
-        ${Object.values(c.comprovacao.docs||{}).filter(Boolean).join(', ') || '—'}
-      </div>` : ''}
-
-    <div class="section-label" style="margin-top:14px">📎 Documentos anexados</div>
-    <div class="detail-row">
-      ${Object.entries(c.docs||{})
-        .map(([k,v]) => v ? `${k.replace('-arq','')}: ${v}` : null)
-        .filter(Boolean).join(' · ') || '—'}
-    </div>
-  `;
-  document.getElementById('modal-docs-preview').classList.add('show');
-}
-
-function closeDocsPreview(){
-  document.getElementById('modal-docs-preview').classList.remove('show');
-}
-
-/* ─── Utilitário: mostrar uma view dentro de um screen ─── */
-function showView(screenId, viewId){
-  const screen = document.getElementById(screenId);
-  if(!screen) return;
-  screen.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  const target = document.getElementById(viewId);
-  if(target) target.classList.add('active');
-}
-
-
-// Ao fazer login, salvar sessão e redirecionar para a página do perfil
-const _origEnterApp = typeof enterApp !== 'undefined' ? enterApp : null;
 
 function enterApp(username, role) {
-  const u = usuarios && usuarios.find(x => x.usuario === username || x.nome === username);
+  const u = usuarios.find(x => x.usuario === username || x.nome === username);
   if (u && u.provisoria) {
     _pendingUser = username; _pendingRole = role;
     document.getElementById('modal-trocar-senha').classList.add('show');
-    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('lg-submit-btn').textContent = 'Entrar';
+    document.getElementById('lg-submit-btn').disabled = false;
     return;
   }
-  const pages = {
-    motorista:  'pages/motorista.html',
-    recebedor:  'pages/agente-cd.html',
-    sac:        'pages/sac.html',
-    financeiro: 'pages/financeiro.html',
-    cliente:    'pages/cliente.html',
-    admin:      'pages/admin.html',
-  };
   sessionStorage.setItem('sgd_user', username);
   sessionStorage.setItem('sgd_role', role);
-  lgSubmitBtn.textContent = 'Entrando...';
-  lgSubmitBtn.disabled = true;
-  setTimeout(() => { window.location.href = pages[role] || 'pages/cliente.html'; }, 400);
+  window.location.href = pages[role] || 'pages/cliente.html';
 }
 
-function salvarNovaSenha(){
+function salvarNovaSenha() {
   const nova = document.getElementById('ts-nova').value;
   const conf = document.getElementById('ts-confirma').value;
   const erroEl = document.getElementById('ts-erro');
   erroEl.style.display = 'none';
-  if(nova.length < 6){ erroEl.textContent='A senha deve ter pelo menos 6 caracteres.'; erroEl.style.display='block'; return; }
-  if(nova !== conf){ erroEl.textContent='As senhas não conferem.'; erroEl.style.display='block'; return; }
+  if(nova.length < 6) { erroEl.textContent='Mínimo 6 caracteres.'; erroEl.style.display='block'; return; }
+  if(nova !== conf)   { erroEl.textContent='As senhas não conferem.'; erroEl.style.display='block'; return; }
   const u = usuarios.find(x => x.usuario===_pendingUser || x.nome===_pendingUser);
-  if(u){ u.senha=nova; u.provisoria=false; }
+  if(u) { u.senha=nova; u.provisoria=false; }
   document.getElementById('modal-trocar-senha').classList.remove('show');
-  document.getElementById('ts-nova').value='';
-  document.getElementById('ts-confirma').value='';
-  showToast('Senha atualizada! Redirecionando...');
-  setTimeout(() => enterApp(_pendingUser, _pendingRole), 800);
+  sessionStorage.setItem('sgd_user', _pendingUser);
+  sessionStorage.setItem('sgd_role', _pendingRole);
+  window.location.href = pages[_pendingRole] || 'pages/cliente.html';
 }
 
+// ── Inicializar após DOM carregado ─────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+
+  // Barcode decorativo
+  const lgBarcode = document.getElementById('lg-barcode');
+  if(lgBarcode) {
+    for(let i=0;i<28;i++){
+      const bar = document.createElement('i');
+      bar.style.width = (Math.random()>0.7?3:1.5)+'px';
+      bar.style.opacity = (0.25+Math.random()*0.5).toFixed(2);
+      lgBarcode.appendChild(bar);
+    }
+  }
+
+  // Relógio
+  updateLgClock();
+  setInterval(updateLgClock, 15000);
+
+  // Seleção de perfil — inicia com Motorista
+  setLgRole('motorista');
+
+  // Clique nos perfis
+  document.querySelectorAll('.lg-role').forEach(el =>
+    el.addEventListener('click', () => setLgRole(el.dataset.role))
+  );
+
+  // Toggle mostrar/ocultar senha
+  const lgPassInput = document.getElementById('lg-pass');
+  const lgPwToggle  = document.getElementById('lg-pw-toggle');
+  if(lgPwToggle && lgPassInput) {
+    lgPwToggle.addEventListener('click', () => {
+      const isPw = lgPassInput.type === 'password';
+      lgPassInput.type = isPw ? 'text' : 'password';
+      lgPwToggle.textContent = isPw ? 'ocultar' : 'mostrar';
+    });
+  }
+
+  // Submit do login
+  const form        = document.getElementById('login-form');
+  const submitBtn   = document.getElementById('lg-submit-btn');
+  const statusLine  = document.getElementById('lg-status-line');
+  const statusText  = document.getElementById('lg-status-text');
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const username     = document.getElementById('lg-user').value.trim();
+    const password     = lgPassInput.value;
+    const selectedRole = (document.querySelector('.lg-role.selected') || {}).dataset.role;
+
+    if(!username || !password) {
+      statusLine.classList.add('show');
+      statusText.textContent = 'Preencha usuário e senha para continuar.';
+      return;
+    }
+
+    const user = usuarios.find(u =>
+      (u.usuario === username || u.nome === username) &&
+      u.senha === password &&
+      u.perfil === selectedRole
+    );
+
+    submitBtn.textContent = 'Verificando...';
+    submitBtn.disabled = true;
+
+    setTimeout(() => {
+      if(!user) {
+        statusLine.classList.add('show');
+        statusText.textContent = 'Usuário, senha ou perfil incorretos.';
+        submitBtn.textContent = 'Entrar';
+        submitBtn.disabled = false;
+        return;
+      }
+      statusLine.classList.add('show');
+      statusText.textContent = 'Login validado. Redirecionando...';
+      enterApp(username, selectedRole);
+    }, 600);
+  });
+});
 </script>
 </body>
 </html>
